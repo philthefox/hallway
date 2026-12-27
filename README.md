@@ -9,7 +9,7 @@ standing together, shows who is in which room, and mirrors Teams presence and ca
 
 Hallway is **source-available and self-hostable** under the [Elastic License 2.0](LICENSE).
 
-![Hallway: a visitor in the public demo walks over to a colleague's huddle](docs/media/hero.gif)
+![Hallway: a visitor in the public demo walks over to a colleague's meeting](docs/media/hero.gif)
 
 **Try it:** [public demo](https://demo-production-acf80b75.up.railway.app) (anonymous: pick a name, no account; a simulated team; reset
 nightly), or run the demo on your own machine in one command (see [Demo mode](#demo-mode)).
