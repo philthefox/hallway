@@ -9,12 +9,10 @@ standing together, shows who is in which room, and mirrors Teams presence and ca
 
 Hallway is **source-available and self-hostable** under the [Elastic License 2.0](LICENSE).
 
-<!-- TODO(owner): add docs/media/hero.gif (a short loop of walking up to someone and starting a call). -->
-![Hallway: walking up to a colleague and starting a call](docs/media/hero.gif)
+![Hallway: a visitor in the public demo walks over to a colleague's huddle](docs/media/hero.gif)
 
-<!-- TODO(owner): put the URL of the public demo here once it is live. -->
-**Try it:** public demo at _DEMO_URL (coming soon)_, or run the demo on your own machine in one
-command (see [Demo mode](#demo-mode)).
+**Try it:** [public demo](https://demo-production-acf80b75.up.railway.app) (anonymous: pick a name, no account; a simulated team; reset
+nightly), or run the demo on your own machine in one command (see [Demo mode](#demo-mode)).
 
 ## What it does
 
@@ -109,7 +107,8 @@ listed in [`.env.example`](.env.example) and [14 · Demo mode](docs/architecture
 For a demo on the internet, run it behind HTTPS with `NODE_ENV=production`, a `SESSION_SECRET` and
 `TRUST_PROXY` set to the number of proxies in front.
 
-<!-- TODO(owner): link the public demo here as well once it is live: DEMO_URL -->
+The public demo runs exactly this: [demo-production-acf80b75.up.railway.app](https://demo-production-acf80b75.up.railway.app). It is anonymous, the team is
+simulated, and it is reset every night.
 
 ### Your own floor plan
 
