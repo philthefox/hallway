@@ -23,8 +23,6 @@ const ICONS = {
   unlock: <><rect x="4.75" y="9.25" width="10.5" height="8" rx="2" /><path d="M7 9.25V6.5a3 3 0 0 1 5.8-1.1" /></>,
   leave: <><path d="M8.25 3.25h-3.5a1.5 1.5 0 0 0-1.5 1.5v10.5a1.5 1.5 0 0 0 1.5 1.5h3.5" /><path d="M8 10h9M13.75 6.5L17.25 10l-3.5 3.5" /></>,
   desk: <><path d="M2.75 11.25h14.5M4.75 11.25v5.5M15.25 11.25v5.5" /><rect x="6.75" y="3.75" width="6.5" height="4.75" rx="1" /><path d="M10 8.5v2.75" /></>,
-  sit: <><path d="M5.75 3.25v8.5h7.5M5.75 11.75v5M13.25 11.75v5" /><path d="M5.75 8.25h5.5" /></>,
-  stand: <><path d="M4.75 6.25v6.5h6M4.75 12.75v4M10.75 12.75v4" /><path d="M15 9.5v-6M12.75 5.5L15 3.25l2.25 2.25" /></>,
   walk: <><path d="M3 10h9.5M9.25 6.25L13 10l-3.75 3.75" /><circle cx="16" cy="10" r="1.25" /></>,
   follow: <><circle cx="14.5" cy="10" r="2.25" /><circle cx="7.5" cy="10" r="1.75" /><path d="M2.75 8.5h1.5M2.75 11.5h1.5" /></>,
   guest: <><circle cx="8" cy="7" r="3" /><path d="M2.75 16.75c0-2.9 2.3-5 5.25-5 1.2 0 2.3.35 3.2.95" /><path d="M15 11.75v5M12.5 14.25h5" /></>,
@@ -64,6 +62,10 @@ const ICONS = {
   moon: <path d="M15.75 12.25A6.5 6.5 0 0 1 7.75 4.25a6.5 6.5 0 1 0 8 8z" />,
   // "Feierabend" (docs/architecture/08-presence-end-of-day.md): half a sun on the horizon. Not the moon, which is Aya's "not in".
   sunset: <><path d="M5.75 13.25a4.25 4.25 0 0 1 8.5 0" /><path d="M2.75 13.25h14.5M5.25 16.25h9.5M10 4.75v2M4.75 7.75l1.25 1.25M15.25 7.75L14 9" /></>,
+  /** Back in after "Feierabend": the sun over the horizon, rising. */
+  sunrise: <><path d="M5.75 13.25a4.25 4.25 0 0 1 8.5 0" /><path d="M2.75 13.25h14.5M5.25 16.25h9.5M10 8.25v-4.5M8 5.75l2-2 2 2" /></>,
+  /** "Bin konzentriert": headphones; the cups fill while it is on. */
+  focus: <>{fill('M3.25 11.25h3.5v5.5h-3.5zM13.25 11.25h3.5v5.5h-3.5z')}<path d="M4.25 11.25v-1a5.75 5.75 0 0 1 11.5 0v1" /><rect x="3.25" y="11.25" width="3.5" height="5.5" rx="1.25" /><rect x="13.25" y="11.25" width="3.5" height="5.5" rx="1.25" /></>,
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

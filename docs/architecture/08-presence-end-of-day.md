@@ -33,6 +33,7 @@ actually left is decided by explicit signals.
 |---------------|--------|--------|
 | `busy` | `presence.setBusy`, or a busy Teams note (call, meeting, presenting, DND) | Keeps others out of the member's conversation |
 | `brb` (be right back) | `presence.setBrb` | Keeps them apart too. Ends with their next step. |
+| `status` `focus` ("Bin konzentriert") | `presence.setFocus`, the bar, the Ich menu or the key C | Between available and do not disturb. Whoever walks up asks first and talks once let in; the office's own sounds and Teams notifications stay quiet. Ends by hand or after the 30, 60 or 90 minutes chosen; walking does not end it. A timed focus survives a restart. |
 | `status` `active`/`away` | `presence.report`, sent only by the desktop wrapper when the machine has been idle more than `IDLE_MINUTES` (5) and the user allowed reading idle time | Informational. Never ends a busy or be-right-back choice. |
 | `statusText` | `presence.setText` | Free text, at most 80 characters, hidden from guests |
 | Teams note | Polled Teams presence ([05](05-microsoft.md#presence-teams-to-office)) | Shown next to the name |
@@ -218,7 +219,7 @@ The threshold drives three things:
 Both switches are in `OFFICE_SWITCHES` and are on by default ([05](05-microsoft.md#office-switches)).
 
 **Hallway never sets anyone Offline in Teams.** The away rule only reads Teams presence. The only
-presence the office ever writes is in a call, do not disturb or be right back
+presence the office ever writes is in a call, do not disturb, be right back or busy (for focusing)
 ([05](05-microsoft.md#presence-office-to-teams)), and that is cleared when the member leaves.
 
 ## The night reset

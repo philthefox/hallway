@@ -155,6 +155,7 @@ function Card({ m, me }: { m: MemberRecord; me: MemberRecord }) {
         </div>
         {!m.online && <p className="vo-pane-note" data-testid={m.joined === false ? 'card-not-joined' : m.off === 'feierabend' ? 'card-feierabend' : undefined}>{t(m.joined === false ? 'card.notJoined' : m.off === 'feierabend' ? 'card.feierabend' : 'card.offline')}</p>}
         {m.online && m.status === 'brb' && <p className="vo-pane-note" data-testid="card-brb">{t('card.brb')}</p>}
+        {m.online && m.status === 'focus' && <p className="vo-pane-note" data-testid="card-focus">{t('card.focus')}</p>}
         {noDesk && <p className="vo-pane-note">{t('card.noDesk')}</p>}
         <div className="vo-profil-actions">
           {m.online && <Button variant={lead} icon="walk" data-testid="card-walk" onClick={walk}>{t('card.walk')}</Button>}

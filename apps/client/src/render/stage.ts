@@ -2,7 +2,7 @@
 // Content-Security-Policy (no 'unsafe-eval', app.ts APP_CSP) refuses.
 import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
-import { CATALOGUE, DEFAULT_TIME_ZONE, entranceDoor, officeFriday, RUN_STEP_MS, STEP_MS, TILE, areaAt, type CompiledFloor, type DeskChair, type DeskKit, type Layout, type LayoutArea, type MemberRecord, type Outfit } from '@vo/shared';
+import { CATALOGUE, DEFAULT_TIME_ZONE, entranceDoor, officeFriday, RUN_STEP_MS, STEP_MS, TILE, areaAt, type CompiledFloor, type Layout, type LayoutArea, type MemberRecord, type Outfit } from '@vo/shared';
 import { formatTime, language, t } from '../i18n/index.ts';
 import { DOUBLE_TAP_MS, Taps, lookAct, walkAct, type LookAct, type MapHit, type WalkAct } from '../input/taps.ts';
 import { plainWheel, readPinch, readWheel, restStops, restZoom, stepZoom, zoomAbout, DEFAULT_ZOOM, MAX_ZOOM, type Point, type WheelLike, type WheelMemory } from '../input/zoom.ts';
@@ -13,7 +13,7 @@ import { inTeams } from '../net/teamsHost.ts';
 import { ui, useUi } from '../store.ts';
 import { reducedMotion } from '../ui/kit/motion.ts';
 import { deskLight, plateState, type DeskLight, type PlateState } from '../model/world.ts';
-import { COL_IDLE, COL_SIT, COL_WALK, FRAME_H, FRAME_W, FURNITURE_TOP, SHEET_COLS, SHEET_SCALE, avatarSheet, hasFront, outfitKey, variantImage } from './art.ts';
+import { COL_IDLE, COL_SIT, COL_WALK, FRAME_H, FRAME_W, SHEET_COLS, SHEET_SCALE, avatarSheet, outfitKey } from './art.ts';
 import { AmbientLayer } from './ambient/layer.ts';
 import { Beats } from './beats.ts';
 import { NO_INSETS, clampCam, clearArea, easeOut, mixInsets, overviewTile, overviewWidth, sameInsets, snap, travel, worldOffset, type Clear, type Rect, type Shot } from './camera.ts';
@@ -26,16 +26,16 @@ import { MARK, worldThemeFor } from './palette.ts';
 import { BusyLayer, type BusyBox } from './busyLayer.ts';
 import type { BusyLine } from '@vo/shared';
 import type { SiteId } from '../model/busySites.ts';
+import { pieceImage, pieceLight, piecesOf, type Piece } from './pieces.ts';
 import { pickable, pickerKey, pickerLooks, pickerWord } from './picker.ts';
 import { PAWN_STILL_MS, ROOM_LABEL_AIR, inTopBand, pawnStands, plateChoice, plateClear, plateFits, plateForms, plateInWindow, plateUnder, platesApart, roomLine, tagInWindow, roomLineText, roomMarks, roomNameShown, roomStateTime, roomWordShown } from './roomLabel.ts';
 import { bracketRects, dashRects, groupBox, grow, steppedPath, type Box } from './signals.ts';
 import { Shelves, TAG_H, TAG_PAD, TAG_TIP, TagAtlas, measureTag, paintTag, tagKey, type MarkName, type TagSpec } from './tags.ts';
 import { defaultMapTokens, readMapTokens, type Colour, type MapTokens } from './tokens.ts';
 import {
-  CHAIR_IN, HEADSET_SIT_DY, LIGHT_TILE, WALL_OUTER_H, chairFabric, deskImages, doorImage, stickyNoteImage, floorImage, headsetImage, isQuiet, lampOn, lightImage, plateImage,
-  roomAnchors, shadowImage, wallImages, type Fabric, type RoomAnchors,
+  HEADSET_SIT_DY, LIGHT_TILE, WALL_OUTER_H, doorImage, stickyNoteImage, floorImage, headsetImage, isQuiet, lampOn, lightImage, plateImage,
+  roomAnchors, shadowImage, wallImages, type RoomAnchors,
 } from './world/index.ts';
-import { KIT_RAISE } from './world/desk-kits.ts';
 
 /**
  * People who asked their system for less motion get none that is only for looks: the camera, the
@@ -72,7 +72,7 @@ const MARGIN = 3 * TILE;
 const PAWN_W = PLAN_PAWN.w, PAWN_H = PLAN_PAWN.h;
 /** Below this many CSS px a tile the pawn of 13 by 15 covers its neighbours: the small one stands in. */
 const PAWN_MIN_TILE = 9;
-const STATUS_MARK: Record<string, MarkName> = { active: 'available', away: 'away', busy: 'dnd', brb: 'brb', offline: 'offline' };
+const STATUS_MARK: Record<string, MarkName> = { active: 'available', away: 'away', busy: 'dnd', brb: 'brb', focus: 'focus', offline: 'offline' };
 /** The mark for where someone works today, from Aya (tags.ts). */
 const AYA_MARK: Record<'office' | 'home' | 'away', MarkName> = { office: 'ayaOffice', home: 'ayaHome', away: 'ayaAway' };
 
@@ -106,7 +106,7 @@ interface AvatarView {
 }
 
 /** A piece of furniture in a desk area: what it is, so it can be given the look of the desk's light. */
-interface DeskThing { sprite: Sprite; v: string; seed: number; seedId: number; layer: 'base' | 'front'; kind: 'desk' | 'chair' | 'thing'; fabric?: Fabric; tucks: boolean; y: number; kit?: DeskKit; chair?: DeskChair }
+interface DeskThing extends Piece { sprite: Sprite }
 
 interface RoomView {
   area: LayoutArea;
@@ -131,7 +131,7 @@ interface Opening {
   resolve: ((r: 'done' | 'skipped') => void) | null;
 }
 
-declare global { interface Window { __voProbe?: { frames: number; redraws: number; tags: number; texts: number; lod: Lod; zoom: number; figures: number; cam?: unknown; self?: { x: number; y: number } | null; at?: { x: number; y: number } | null; origin?: { x: number; y: number }; world?: WorldThemeName; plans?: number; planMs?: number; builds?: number[]; themeMs?: number; plates?: { id: number; x: number; y: number; w: number; h: number }[]; pet?: { x: number; y: number } | null; hearts?: number; petDraws?: number; windows?: boolean; marks?: Record<string, string[]>; busy?: readonly string[]; life?: { sites: Record<string, unknown>; beetles: Record<string, { x: number; y: number }> } } } }
+declare global { interface Window { __voProbe?: { frames: number; redraws: number; tags: number; texts: number; lod: Lod; zoom: number; figures: number; cam?: unknown; self?: { x: number; y: number } | null; at?: { x: number; y: number; seated?: boolean; dir?: number } | null; origin?: { x: number; y: number }; world?: WorldThemeName; plans?: number; planMs?: number; builds?: number[]; themeMs?: number; plates?: { id: number; x: number; y: number; w: number; h: number }[]; pet?: { x: number; y: number } | null; hearts?: number; petDraws?: number; windows?: boolean; marks?: Record<string, string[]>; busy?: readonly string[]; life?: { sites: Record<string, unknown>; beetles: Record<string, { x: number; y: number }> } } } }
 /** `?probe=1` counts frames and redraws on `window.__voProbe`, for the performance tests. Read when the page loads: the address is tidied up later. */
 const PROBE = typeof location !== 'undefined' && /[?&]probe=1/.test(location.search);
 
@@ -1012,35 +1012,20 @@ export class Stage implements StageApi {
       this.roomDress.set(r.areaId, { plate, doors, shown: '' });
     }
 
-    const desks = floor.objects.filter(o => o.v === 'desk' || o.v === 'standing-desk');
     this.petDecor = [];
     this.petDecorHidden = null;
-    for (const o of floor.objects) {
-      const v = CATALOGUE[o.v];
-      if (!v) continue;
-      const seat = (v.seats?.length ?? 0) > 0, chair = o.v.startsWith('chair-'), desk = o.v === 'desk' || o.v === 'standing-desk';
-      const at = areaAt(floor, o.x, o.y), area = at?.kind === 'desk' ? at : null;
-      const fabric = chair ? chairFabric(layout, o.x, o.y) : undefined;
-      // A chair right under a desk is pushed in while nobody is there.
-      const tucks = o.v === 'chair-up' && !!area && desks.some(d => d.y === o.y - 1 && o.x >= d.x && o.x < d.x + (CATALOGUE[d.v]?.w ?? 3));
-      // The desk of a person is put together as in the Gather space, and the chair at it is the chair of its kit.
-      const kit = desk ? o.kit : tucks ? desks.find(d => d.y === o.y - 1 && o.x >= d.x && o.x < d.x + (CATALOGUE[d.v]?.w ?? 3))?.kit : undefined;
-      const add = (layer: 'base' | 'front', z: number) => {
-        const s = keep(new Sprite(), this.entities);
-        s.scale.set(1 / SHEET_SCALE);
-        // A desk of a kit stands on a taller canvas, for what rises above its rear edge (desk-kits.ts).
-        const top = o.y * TILE - FURNITURE_TOP - (desk && o.v === 'desk' && kit ? KIT_RAISE : 0);
-        s.position.set(o.x * TILE, top);
-        s.zIndex = z;
-        const thing: DeskThing = { sprite: s, v: o.v, seed: o.id >>> 0, seedId: o.id, layer, kind: desk ? 'desk' : chair ? 'chair' : 'thing', fabric, tucks, y: top, ...(desk && kit ? { kit } : {}), ...(chair && kit ? { chair: kit.chair } : {}) };
-        if (area) { const list = this.deskSprites.get(area.id) ?? []; list.push(thing); this.deskSprites.set(area.id, list); }
-        // The dog and the cat of the plan stand for the office pet: while it is out they are not drawn, it has its bed there.
-        if (o.v === 'dog' || o.v === 'cat') this.petDecor.push(s);
-        // A desk that is nobody's place, and everything outside a desk: as it stands when nobody is there, in the colours of the day's work.
-        this.dress(thing, area ? 'quiet' : desk ? 'free' : 'lit');
-      };
-      add('base', v.flat ? -1 : seat ? o.y * TILE + 2 : (o.y + v.h) * TILE - 6);
-      if (hasFront(o.v)) add('front', (o.y + 1) * TILE + 1);
+    // The same pieces, with the same images, as the overview draws (pieces.ts).
+    for (const piece of piecesOf(layout, floor)) {
+      const s = keep(new Sprite(), this.entities);
+      s.scale.set(1 / SHEET_SCALE);
+      s.position.set(piece.x * TILE, piece.top);
+      s.zIndex = piece.z;
+      const thing: DeskThing = { ...piece, sprite: s };
+      if (piece.desk !== undefined) { const list = this.deskSprites.get(piece.desk) ?? []; list.push(thing); this.deskSprites.set(piece.desk, list); }
+      // The dog and the cat of the plan stand for the office pet: while it is out they are not drawn, it has its bed there.
+      if (piece.v === 'dog' || piece.v === 'cat') this.petDecor.push(s);
+      // A desk that is nobody's place, and everything outside a desk: as it stands when nobody is there, in the colours of the day's work.
+      this.dress(thing, piece.desk !== undefined ? 'quiet' : pieceLight(piece, this.lights));
     }
     this.lights.clear();
     for (const r of this.rooms.values()) r.shown = '';
@@ -1051,10 +1036,9 @@ export class Stage implements StageApi {
 
   /** Gives a thing at a desk the look that goes with the desk's light: the desk its screen and lamp, the chair its place and its colours. */
   private dress(t: DeskThing, light: DeskLight): void {
-    const theme = this.theme, quiet = isQuiet(light);
-    if (t.kind === 'desk' && t.layer === 'base') t.sprite.texture = pixelTexture(deskImages(t.v, t.seed, light, theme, t.kit).back);
-    else t.sprite.texture = pixelTexture(variantImage(t.v, t.layer, t.seed, theme, { fabric: t.fabric, quiet: t.kind !== 'thing' && quiet, chair: t.chair }));
-    t.sprite.y = t.y + (t.tucks && quiet ? CHAIR_IN : 0);
+    const look = pieceImage(t, light, this.theme);
+    t.sprite.texture = pixelTexture(look.image);
+    t.sprite.y = t.top + look.dy;
   }
 
   /**
@@ -1099,7 +1083,7 @@ export class Stage implements StageApi {
     const sprite = this.lightSprite, layout = this.layout, floor = this.floor;
     if (!sprite || !layout || !floor) return;
     const on: number[] = [];
-    for (const [id, list] of this.deskSprites) if (lampOn(this.lights.get(id) ?? 'free')) for (const t of list) if (t.kind === 'desk') on.push(t.seedId);
+    for (const [id, list] of this.deskSprites) if (lampOn(this.lights.get(id) ?? 'free')) for (const t of list) if (t.kind === 'desk') on.push(t.id);
     const key = `${this.theme}|${on.join()}`;
     if (key === this.lightOf) return;
     this.lightOf = key;
@@ -1395,7 +1379,7 @@ export class Stage implements StageApi {
     // The light of the hour, the weather and the pet: drawn when they changed the picture.
     const space = office.space;
     const petOut = space?.officePet !== false;
-    if (this.petDecorHidden !== petOut) { this.petDecorHidden = petOut; for (const d of this.petDecor) d.visible = !petOut; this.dirty = true; }
+    if (this.petDecorHidden !== petOut) { this.petDecorHidden = petOut; for (const d of this.petDecor) d.visible = !petOut; this.dirty = this.planStale = true; }
     if (this.ambient.frame({ ambience: space?.ambience !== false, pet: office.pet(), weather: space?.weather, place: { timeZone: space?.timeZone ?? DEFAULT_TIME_ZONE, sun: space?.sun }, now: Date.now(), frameNow: now, dt, lod: this.lodNow, still: still(), view: { x: -this.world.position.x / this.zoom, y: -this.world.position.y / this.zoom, w: this.app.screen.width / this.zoom, h: this.app.screen.height / this.zoom } })) this.dirty = true;
     if (this.busy) {
       this.busy.setRecord(office.mirror.confirmed.get('busy', 'main') ?? null);
@@ -1425,7 +1409,7 @@ export class Stage implements StageApi {
     if (this.probe && window.__voProbe && this.busy) { window.__voProbe.busy = [...this.busy.played()]; window.__voProbe.life = this.busyLife(); }
     // How long a change of theme took until its first picture stood, for the performance tests.
     if (this.themeAt) { window.__voProbe!.themeMs = Math.round((performance.now() - this.themeAt) * 10) / 10; this.themeAt = 0; }
-    if (this.probe) { const p = window.__voProbe!; p.frames++; p.redraws++; p.tags = this.atlas!.draws; p.lod = this.lodNow; p.zoom = this.zoom; p.figures = this.avatars.size; p.self = this.pagePointOf(office.selfId); const me = office.me; p.at = me ? { x: me.x, y: me.y } : null; p.world = this.theme; p.cam = { x: this.camX, y: this.camY, target: this.targetZoom, over: this.overZoom, near: this.nearZoom, mode: this.mode, clear: this.clear, insets: this.insetsTo, dpr: this.dpr, follow: this.follow }; const at = this.app.canvas.getBoundingClientRect(); p.origin = { x: at.left + this.world.position.x, y: at.top + this.world.position.y }; const pb = this.ambient.petBox(); p.pet = pb ? { x: pb.x + pb.w / 2, y: pb.y + pb.h / 2 } : null; p.hearts = this.ambient.heartCount; p.petDraws = this.ambient.petDraws; p.windows = this.ambient.windowsShown; p.marks = Object.fromEntries([...this.avatars].map(([id, v]) => [id, [...(v.spec.trail ?? [])]])); p.plates = [...this.rooms.values()].filter(r => r.area.kind === 'room' && r.label.sprite.visible).map(r => ({ id: r.area.id, x: at.left + r.label.sprite.x, y: at.top + r.label.sprite.y, w: r.label.w, h: r.label.h })); }
+    if (this.probe) { const p = window.__voProbe!; p.frames++; p.redraws++; p.tags = this.atlas!.draws; p.lod = this.lodNow; p.zoom = this.zoom; p.figures = this.avatars.size; p.self = this.pagePointOf(office.selfId); const me = office.me; p.at = me ? { x: me.x, y: me.y, seated: me.seated, dir: me.dir } : null; p.world = this.theme; p.cam = { x: this.camX, y: this.camY, target: this.targetZoom, over: this.overZoom, near: this.nearZoom, mode: this.mode, clear: this.clear, insets: this.insetsTo, dpr: this.dpr, follow: this.follow }; const at = this.app.canvas.getBoundingClientRect(); p.origin = { x: at.left + this.world.position.x, y: at.top + this.world.position.y }; const pb = this.ambient.petBox(); p.pet = pb ? { x: pb.x + pb.w / 2, y: pb.y + pb.h / 2 } : null; p.hearts = this.ambient.heartCount; p.petDraws = this.ambient.petDraws; p.windows = this.ambient.windowsShown; p.marks = Object.fromEntries([...this.avatars].map(([id, v]) => [id, [...(v.spec.trail ?? [])]])); p.plates = [...this.rooms.values()].filter(r => r.area.kind === 'room' && r.label.sprite.visible).map(r => ({ id: r.area.id, x: at.left + r.label.sprite.x, y: at.top + r.label.sprite.y, w: r.label.w, h: r.label.h })); }
   }
 
   /** Eases the insets and the zoom, follows the own figure unless the user moved the map, and keeps the office in the clear area. */
@@ -1562,7 +1546,7 @@ export class Stage implements StageApi {
     const doors = new Map<number, DoorLook>();
     for (const [id, r] of this.rooms) if (r.area.kind === 'room') doors.set(id, r.state === 'locked' ? 'locked' : r.state === 'soon' ? 'soon' : r.state === 'free' ? 'free' : 'busy');
     const t0 = this.probe ? performance.now() : 0;
-    paintPlan(cv.getContext('2d')!, m, T, u, theme, { lights: this.lights, veil: this.unlit() ? 1 : 0, picker: pickerLooks(this.picker), doors, pad, notes: new Set(this.noteOwners.keys()) });
+    paintPlan(cv.getContext('2d')!, m, T, u, theme, { lights: this.lights, veil: this.unlit() ? 1 : 0, picker: pickerLooks(this.picker), doors, pad, notes: new Set(this.noteOwners.keys()), petOut: this.petDecorHidden === true });
     // How often the plan was painted and how long the last time took, for the performance tests.
     if (this.probe) { const p = window.__voProbe!; p.plans = (p.plans ?? 0) + 1; p.planMs = Math.round((performance.now() - t0) * 10) / 10; }
     this.planSprite.texture.source.update();

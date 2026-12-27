@@ -1,5 +1,5 @@
-import { placeTool, closeManage, conversationCard, expect, manage, openMessages, OWNER, expectNoSidewaysScroll, expectOwnerTools, floorCanvas, leaveConversation, lodOf, lookUp, map, memberCard, signIn, signInOwner, talkAction, test, toast, tool, walkOver, zoomButton, zoomControl, zoomOf } from './office.ts';
-import { controlsAtRest, deck, dock, dockControls, filledButtons, ich, more, missing, needs, openIch, openMore } from './redesign.ts';
+import { closeManage, conversationCard, expect, manage, openMessages, OWNER, expectNoSidewaysScroll, expectOwnerTools, floorCanvas, leaveConversation, lodOf, lookUp, map, memberCard, signIn, signInOwner, talkAction, test, toast, tool, walkOver, zoomButton, zoomControl, zoomOf } from './office.ts';
+import { controlsAtRest, deck, dock, dockControls, filledButtons, ich, more, missing, needs, openIch, openMore, probe } from './redesign.ts';
 
 /**
  * RELEASE A · the dock, the deck above it, the two menus, the messages and the zoom control
@@ -7,18 +7,18 @@ import { controlsAtRest, deck, dock, dockControls, filledButtons, ich, more, mis
  */
 test.skip(...needs('dock'));
 
-test('at rest the dock holds at most four controls (three without a seat or a desk to act on), in a conversation six', async ({ page, who, join, tr }) => {
+test('at rest the dock holds how one is and "Feierabend" (and one thing about a desk, where there is one), in a conversation six', async ({ page, who, join, tr }) => {
   const ada = who('Ada');
   await signIn(page, ada);
   await expect(dock(page)).toBeVisible();
-  // The person, "do not disturb" and "more". The fourth is one thing about a seat or a desk, and whoever stands
-  // in the open without a desk has none ("No desk and nothing to take: the slot is absent").
+  // The person, "be right back", focusing, "do not disturb", "Feierabend" and "more". One thing about a desk would come
+  // before "more", and whoever stands in the open without a desk has none ("No desk and nothing to take: the slot is absent").
   // (In these tests everyone new arrives clear of chairs, desks and people: ARRIVE_IN_ORDER, apps/server/src/arrival.ts.)
   await expect(deck(page)).toHaveCount(0);
-  await expect.poll(() => dockControls(page), { message: 'controls in the dock at rest' }).toBe(3);
+  await expect.poll(() => dockControls(page), { message: 'controls in the dock at rest' }).toBe(6);
   // What the dock says of itself is what a person can press.
-  await expect(dock(page).getByRole('button')).toHaveCount(3);
-  for (const id of ['dock-ich', 'tool-busy', 'dock-more']) await expect(dock(page).getByTestId(id), id).toBeVisible();
+  await expect(dock(page).getByRole('button')).toHaveCount(6);
+  for (const id of ['dock-ich', 'tool-brb', 'tool-focus', 'tool-busy', 'tool-feierabend', 'dock-more']) await expect(dock(page).getByTestId(id), id).toBeVisible();
   await expect(deck(page)).toHaveCount(0);
 
   const bo = await join('Bo');
@@ -30,10 +30,10 @@ test('at rest the dock holds at most four controls (three without a seat or a de
 
   await leaveConversation(page);
   await expect(deck(page)).toHaveCount(0);
-  await expect.poll(() => dockControls(page)).toBe(3);
+  await expect.poll(() => dockControls(page)).toBe(6);
 });
 
-test('with a desk of one\'s own the fourth control of the dock is the way to it', async ({ page }) => {
+test('with a desk of one\'s own the dock holds the way to it as well', async ({ page }) => {
   await signInOwner(page);
   const body = await manage(page, 'desks');
   await page.getByTestId('desk-member').selectOption({ label: OWNER });
@@ -44,11 +44,11 @@ test('with a desk of one\'s own the fourth control of the dock is the way to it'
   await expect(mine).toContainText(OWNER);
   await closeManage(page);
   try {
-    await expect.poll(() => dockControls(page), { message: 'controls in the dock at rest, with a desk' }).toBe(4);
-    // The fourth is the way to the desk, unless the figure happens to stand at a chair: then it is "sit", and the desk is one step further, under "more".
-    if (await dock(page).getByTestId('tool-sit').count() === 0) await expect(dock(page).getByTestId('tool-desk')).toBeVisible();
-    else { await expect(await placeTool(page, 'desk')).toBeVisible(); await page.keyboard.press('Escape'); }
-    await expect(dock(page).getByRole('button')).toHaveCount(4);
+    await expect.poll(() => dockControls(page), { message: 'controls in the dock at rest, with a desk' }).toBe(7);
+    // The way to the desk, wherever the figure stands: sitting has no button (a figure that stops on a chair sits).
+    await expect(dock(page).getByTestId('tool-desk')).toBeVisible();
+    await expect(dock(page).getByTestId('tool-sit')).toHaveCount(0);
+    await expect(dock(page).getByRole('button')).toHaveCount(7);
   } finally {
     // The owner is one account for all tests: the desk is given back.
     await manage(page, 'desks');
@@ -58,12 +58,53 @@ test('with a desk of one\'s own the fourth control of the dock is the way to it'
   }
 });
 
-test('at 1280 by 800 the map area holds at most eleven controls at rest', async ({ page, who }) => {
+test('a figure that stops on a chair sits down by itself, and a step stands it up: there is no button for it', async ({ page }) => {
+  await signInOwner(page);
+  const body = await manage(page, 'desks');
+  await page.getByTestId('desk-member').selectOption({ label: OWNER });
+  const free = body.locator('[data-testid="manage-desk"][data-owner=""]').first();
+  const id = await free.getAttribute('data-desk');
+  await free.getByTestId('desk-assign').click();
+  const mine = body.locator(`[data-desk="${id}"]`);
+  await expect(mine).toContainText(OWNER);
+  await closeManage(page);
+  try {
+    // The probe says where the page has the figure, and whether it sits.
+    await page.goto('/?probe=1');
+    await expect(map(page)).toBeVisible();
+    const at = async () => (await probe(page))?.at ?? null;
+    // Walking home (Z) ends on the chair of the desk: seated.
+    await map(page).focus();
+    await page.keyboard.press('z');
+    await expect.poll(async () => (await at())?.seated, { timeout: 30_000, message: 'seated at the desk after walking home' }).toBe(true);
+    const seat = (await at())!;
+    await expect(dock(page).getByTestId('tool-sit')).toHaveCount(0);
+    // One key away from the chair (the opposite of the way the chair faces): standing, at once, and still standing a moment later.
+    const KEY = ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp'];
+    await page.keyboard.press(KEY[3 - seat.dir!]);
+    await expect.poll(async () => { const a = await at(); return !!a && (a.x !== seat.x || a.y !== seat.y) && !a.seated; }).toBe(true);
+    await page.waitForTimeout(1000);
+    expect((await at())!.seated).toBe(false);
+    // Back onto the chair with the arrow keys (a tap turns, the next steps): it sits down by itself, facing the chair's way.
+    await page.keyboard.press(KEY[seat.dir!]);
+    await page.waitForTimeout(250);
+    await page.keyboard.press(KEY[seat.dir!]);
+    await expect.poll(async () => { const a = await at(); return !!a && a.x === seat.x && a.y === seat.y && a.seated && a.dir === seat.dir; }, { message: 'seated again on the chair' }).toBe(true);
+  } finally {
+    await manage(page, 'desks');
+    await mine.getByTestId('desk-unassign').click();
+    await expect(mine).toHaveAttribute('data-owner', '');
+    await closeManage(page);
+  }
+});
+
+// "Be right back", focusing and "Feierabend" are on the bar at rest, next to "do not disturb".
+test('at 1280 by 800 the map area holds at most fourteen controls at rest', async ({ page, who }) => {
   test.skip(...missing('dock', 'pane'));
   await signIn(page, who('Ada'));
   const n = await controlsAtRest(page);
-  expect(n.total, `controls at rest: ${JSON.stringify(n)}`).toBeLessThanOrEqual(11);
-  expect(n.dock).toBeLessThanOrEqual(4);
+  expect(n.total, `controls at rest: ${JSON.stringify(n)}`).toBeLessThanOrEqual(14);
+  expect(n.dock).toBeLessThanOrEqual(7);
   expect(n.search).toBe(1);
   expect(n.zoom).toBe(3);
 });
@@ -255,7 +296,7 @@ test('the key H raises the hand in a conversation, and does nothing at rest', as
   await map(page).focus();
   await page.keyboard.press('h');
   await expect(tool(page, 'hand')).toHaveCount(0);
-  expect(await dockControls(page)).toBe(3);
+  expect(await dockControls(page)).toBe(6);
 
   const bo = await join('Bo');
   await walkOver(bo.page, ada, tr);

@@ -68,7 +68,7 @@ export const agendaRows = (s: Scope) => s.getByTestId('agenda-row');
 /** The conversation: the deck above the dock. */
 export const conversationCard = (s: Scope) => s.getByTestId('conversation');
 export const talkAction = (s: Scope) => conversationCard(s).getByTestId('talk-action');
-/** A control of the dock, or of its "more" menu, by what it does: busy, hand, lock, leave, sit, desk, take-desk, release-desk. */
+/** A control of the dock, or of its "more" menu, by what it does: busy, hand, lock, leave, desk, take-desk, release-desk. */
 export const tool = (s: Scope, id: string) => s.getByTestId(`tool-${id}`);
 export const roomDetails = (s: Scope) => paneOf(s, 'room');
 export const bookingForm = (s: Scope) => paneOf(s, 'book');
@@ -93,7 +93,7 @@ export async function openMoreMenu(s: Scope): Promise<Locator> {
 }
 async function ichItem(s: Scope, id: string): Promise<void> { await (await openIchMenu(s)).getByTestId(id).click(); }
 /**
- * A place action of the dock (sit, desk, take-desk, release-desk): the dock shows one of them as a
+ * A place action of the dock (desk, take-desk, release-desk): the dock shows one of them as a
  * button, the others are in the "more" menu. Pressed wherever it is.
  */
 export async function pressTool(s: Scope, id: string): Promise<void> {
@@ -102,7 +102,7 @@ export async function pressTool(s: Scope, id: string): Promise<void> {
 }
 
 /**
- * A control about seats and desks ("go to my desk", "take this desk", "give up my desk", sit, stand).
+ * A control about seats and desks ("go to my desk", "take this desk", "give up my desk").
  * The dock has room for one of them at rest; the others are in the "more" menu, and giving a desk up
  * is always there. Waits until the control is offered and resolves to it, with the menu open where it is inside.
  */

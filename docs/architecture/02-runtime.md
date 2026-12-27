@@ -65,7 +65,7 @@ Other timers:
 ## Wire protocol
 
 The state socket is `GET /ws`. Frames are binary and encoded with **msgpackr**. Text frames are
-refused, and `maxPayload` is 4096 bytes. `PROTOCOL_VERSION` is currently 7.
+refused, and `maxPayload` is 4096 bytes. `PROTOCOL_VERSION` is currently 8.
 
 ```mermaid
 sequenceDiagram
@@ -140,11 +140,17 @@ action for real.
 |--------|------|-------|
 | `move.step` | `dir, run?` | One tile, wall-aware (`canStep`). Ends "be right back" and cancels server walks and following. |
 | `move.face` | `dir` | Turn on the spot. |
-| `move.sit` | `seat` | Sit on a seat the catalogue defines next to the member. |
 | `presence.setBusy` | `busy` | Busy: keeps others out of the conversation. |
 | `presence.setBrb` | `brb` | Be right back. |
+| `presence.setFocus` | `focus, minutes?` | "Bin konzentriert" (focusing), until ended or for 30, 60 or 90 minutes (`FOCUS_MINUTES`). Replaces any other own status. |
 | `presence.setText` | `text` | Status text, at most 80 characters. |
 | `social.raiseHand` | `raised` | Raise or lower a hand. |
+| `social.admit` | `memberId` | Someone focusing lets in the person who asked to talk to them by walking up (rule 5b below). |
+
+There is no action to sit down. Sitting follows from the position: a figure that comes to a stop
+on a chair sits down after `SIT_DWELL_MS` (500 ms), facing the chair's way (`seatFor` in
+`actions.ts`, `runAutoSit` in the runtime), unless someone already sits there. The next step stands
+it up again.
 
 ### Server-only actions
 
@@ -268,6 +274,9 @@ rules decide who is in a conversation together:
 3. A follower within 2.9 tiles of the member they follow joins.
 4. Members in different zones never join.
 5. Busy or "be right back" members stay apart.
+   5b. Someone focusing ("Bin konzentriert") who is walked up to is asked first: the one who came
+   gets a quiet request through (`ask` / `asked` notices) and joins only once let in with
+   `social.admit`, within `FOCUS_ADMIT_MS`. A focusing member who walks up to others talks.
 6. A locked group stays separate. Others can only knock.
 7. Nobody is pulled into a conversation while still walking. A member counts as settled after
    `SETTLE_MS` (300 ms) without a step. People who were already together stay together.

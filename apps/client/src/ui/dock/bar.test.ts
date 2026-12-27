@@ -4,16 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { dockControls, type DockControl, type DockFacts } from '../../model/deck.ts';
 import { Bar, type BarItem } from './Bar.tsx';
 
-const item = (id: DockControl): BarItem => ({ id, testid: `t-${id}`, label: id, icon: 'more', onClick: () => {}, ...(id === 'busy' ? { pressed: false } : {}), ...(id === 'ich' || id === 'more' ? { menu: true, bare: true } : {}) });
+const item = (id: DockControl): BarItem => ({ id, testid: `t-${id}`, label: id, icon: 'more', onClick: () => {}, ...(id === 'busy' || id === 'brb' || id === 'focus' ? { pressed: false } : {}), ...(id === 'ich' || id === 'more' ? { menu: true, bare: true } : {}) });
 const draw = (facts: DockFacts): string => renderToStaticMarkup(createElement(Bar, { label: 'Actions', items: dockControls(facts).bar.map(item) }));
 const count = (html: string, what: RegExp): number => html.match(what)?.length ?? 0;
-const rest: DockFacts = { inGroup: false, mayLock: true, seated: false, onSeat: false, freeDesk: false, ownDeskHere: false, hasDesk: true };
+const rest: DockFacts = { inGroup: false, mayLock: true, freeDesk: false, ownDeskHere: false, hasDesk: true, feierabend: true };
 
 describe('the lower part of the dock, drawn', () => {
-  it('has four controls at rest', () => {
+  it('has seven controls at rest: the person, be right back, focusing, do not disturb, Feierabend, the desk, more', () => {
     const html = draw(rest);
-    expect(count(html, /<button /g)).toBe(4);
-    expect(html).toContain('data-controls="4"');
+    expect(count(html, /<button /g)).toBe(7);
+    expect(html).toContain('data-controls="7"');
+    for (const id of ['ich', 'brb', 'focus', 'busy', 'feierabend', 'place', 'more']) expect(html).toContain(`data-control="${id}"`);
     expect(html).toContain('role="toolbar"');
     expect(html).toContain('data-map-tools');
   });
@@ -31,8 +32,8 @@ describe('the lower part of the dock, drawn', () => {
   });
   it('names every control, says which are switches and which open a menu', () => {
     const html = draw(rest);
-    expect(count(html, /aria-label="/g)).toBe(4 + 1);
-    expect(count(html, /aria-pressed="false"/g)).toBe(1);
+    expect(count(html, /aria-label="/g)).toBe(7 + 1);
+    expect(count(html, /aria-pressed="false"/g)).toBe(3);
     expect(count(html, /aria-haspopup="true"/g)).toBe(2);
   });
 });

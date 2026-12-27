@@ -382,6 +382,7 @@ export class DemoBots {
     if (b.activity === 'meeting') this.runtime.setTeamsPresence(b.id, 'Available', 'Available');
     if (m?.status === 'busy') this.act(b, 'presence.setBusy', { busy: false });
     if (m?.status === 'brb') this.act(b, 'presence.setBrb', { brb: false });
+    if (m?.status === 'focus') this.act(b, 'presence.setFocus', { focus: false });
     if (m?.statusText) this.act(b, 'presence.setText', { text: '' });
   }
 
@@ -394,9 +395,9 @@ export class DemoBots {
     switch (activity) {
       case 'desk': this.toDesk(b); break;
       case 'focus':
+        // "Bin konzentriert" at the desk: who walks up is asked first, and a colleague deep in work does not answer.
         this.toDesk(b);
-        this.act(b, 'presence.setBusy', { busy: true });
-        this.act(b, 'presence.setText', { text: 'Focus time' });
+        this.act(b, 'presence.setFocus', { focus: true });
         break;
       case 'meeting': {
         // Whoever goes into a meeting in the same few minutes goes into the same room: it looks like one.

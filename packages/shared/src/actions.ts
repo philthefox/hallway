@@ -1,4 +1,5 @@
 import { canStep, DX, DY, type CompiledFloor, type Dir } from './grid.ts';
+import { FOCUS_MINUTES } from './constants.ts';
 import { cleanLine } from './names.ts';
 import type { Permission } from './permissions.ts';
 import type { MemberRecord, Patch } from './records.ts';
@@ -47,18 +48,20 @@ const face: ActionDef<{ dir: Dir }> = {
   predict: (_ctx, self, { dir }) => set(self, 'dir', dir),
 };
 
-const sit: ActionDef<{ seated: boolean }> = {
-  permission: 'move',
-  parse(args) {
-    const a = obj(args);
-    return a && typeof a.seated === 'boolean' ? { seated: a.seated } : null;
-  },
-  predict(ctx, self, { seated }) {
-    if (!seated) return set(self, 'seated', false);
-    const seat = ctx.floor.seats.get(self.y * ctx.floor.width + self.x);
-    return seat == null ? [] : [...set(self, 'seated', true), ...set(self, 'dir', seat)];
-  },
-};
+/**
+ * Sitting is not asked for: it follows from where the figure stands (design: a chair is sat on, a step off it stands up).
+ * The direction a figure would sit in on the tile it stands on, or null: no seat there, or somebody else already sits on it
+ * (then the figure stays standing on the tile). Pure, so the server and the tests read the same rule.
+ */
+export function seatFor(floor: CompiledFloor, self: Pick<MemberRecord, 'id' | 'x' | 'y'>, others: Iterable<Pick<MemberRecord, 'id' | 'x' | 'y' | 'seated' | 'online'>>): Dir | null {
+  const dir = floor.seats.get(self.y * floor.width + self.x);
+  if (dir == null) return null;
+  for (const o of others) if (o.id !== self.id && o.online && o.seated && o.x === self.x && o.y === self.y) return null;
+  return dir;
+}
+
+/** The patches that sit a figure down facing `dir` (from `seatFor`). */
+export const sitPatches = (self: MemberRecord, dir: Dir): Patch[] => [...set(self, 'seated', true), ...set(self, 'dir', dir)];
 
 const setBusy: ActionDef<{ busy: boolean }> = {
   permission: 'presence',
@@ -77,6 +80,18 @@ const setBrb: ActionDef<{ brb: boolean }> = {
     return a && typeof a.brb === 'boolean' ? { brb: a.brb } : null;
   },
   predict: (_ctx, self, { brb }) => (brb ? set(self, 'status', 'brb') : self.status === 'brb' ? set(self, 'status', 'active') : []),
+};
+
+/** "Bin konzentriert": on, for a while (`minutes` of `FOCUS_MINUTES`) or until ended, or off again. It replaces any other own status; off leaves any other alone. */
+const setFocus: ActionDef<{ focus: boolean; minutes: number | null }> = {
+  permission: 'presence',
+  parse(args) {
+    const a = obj(args);
+    if (!a || typeof a.focus !== 'boolean') return null;
+    const minutes = a.minutes == null ? null : (FOCUS_MINUTES as readonly unknown[]).includes(a.minutes) ? (a.minutes as number) : undefined;
+    return minutes === undefined ? null : { focus: a.focus, minutes: a.focus ? minutes : null };
+  },
+  predict: (_ctx, self, { focus }) => (focus ? set(self, 'status', 'focus') : self.status === 'focus' ? set(self, 'status', 'active') : []),
 };
 
 /** The longest status text, in code points. */
@@ -105,9 +120,9 @@ const raiseHand: ActionDef<{ raised: boolean }> = {
 export const ACTIONS = {
   'move.step': step,
   'move.face': face,
-  'move.sit': sit,
   'presence.setBusy': setBusy,
   'presence.setBrb': setBrb,
+  'presence.setFocus': setFocus,
   'presence.setText': setText,
   'social.raiseHand': raiseHand,
 } as const satisfies Record<string, ActionDef<any>>;
@@ -127,6 +142,8 @@ export const SERVER_ACTIONS = {
   /** "Rückgängig" within ten seconds of "Feierabend": back where one stood (`FEIERABEND_UNDO_MS`). */
   'presence.undo': 'presence',
   'social.wave': 'social',
+  /** Someone focused lets in who asked to talk to them by walking up (groups.ts rule 5b): `{ memberId }`. */
+  'social.admit': 'social',
   'social.follow': 'social',
   'social.unfollow': 'social',
   'group.lock': 'group.lock',

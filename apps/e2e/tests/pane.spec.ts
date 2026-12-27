@@ -191,8 +191,10 @@ test('search opens the palette: a person or a room, found by typing, reached wit
   await map(page).focus();
   await page.keyboard.press('Control+k');
   await expect(palette(page)).toBeVisible();
-  // Nothing typed: only going somewhere, booking and the four commands are offered.
-  expect(await paletteItems(page, 'command').count()).toBeLessThanOrEqual(4);
+  // Nothing typed: only going somewhere, booking and the fixed commands are offered: Feierabend, be right back, the overview,
+  // the settings and the shortcuts, and "Verwaltung" too for whoever looks after the office (model/palette.ts).
+  const commands = await paletteItems(page, 'command').evaluateAll(els => els.map(el => el.getAttribute('data-action')));
+  expect(commands.filter(action => action !== 'manage')).toEqual(['feierabend', 'brb', 'overview', 'settings', 'shortcuts']);
   await page.keyboard.press('Escape');
   await expect(palette(page)).toHaveCount(0);
   await expect(map(page)).toBeFocused();

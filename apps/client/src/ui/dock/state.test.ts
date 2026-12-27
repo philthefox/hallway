@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useUi } from '../../store.ts';
 import { LIFE } from '../../model/toasts.ts';
-import { follow, leave, openDialog, pass, press, saidDeclined, saidKnock, saidWave, shown, waitingNow, type Send } from './state.ts';
+import { follow, leave, openDialog, pass, press, saidAsk, saidAsked, saidDeclined, saidKnock, saidWave, shown, waitingNow, type Send } from './state.ts';
 
 const ui = () => useUi.getState();
 const start = useUi.getState();
@@ -112,6 +112,22 @@ describe('a wave and a knock', () => {
     expect(toast.actions?.map(a => a.id)).toEqual(['unlock']);
     expect(press(id, 'unlock')).toBe(true);
     expect(sent).toEqual([['group.unlock', undefined]]);
+    expect(queue()).toEqual([]);
+  });
+  it('a request to someone focusing offers to accept, which lets that person in; the one who asked is only told', () => {
+    const id = saidAsk(bo, send);
+    const toast = shown(ui().toasts)!;
+    expect(toast).toMatchObject({ id, tone: 'info' });
+    expect(toast.text).toContain('Bo');
+    expect(toast.actions?.map(a => a.id)).toEqual(['admit']);
+    expect(press(id, 'admit')).toBe(true);
+    expect(sent).toEqual([['social.admit', { memberId: 'm_bo' }]]);
+    expect(queue()).toEqual([]);
+    const told = saidAsked({ name: 'Cy' });
+    expect(shown(ui().toasts)).toMatchObject({ id: told });
+    expect(shown(ui().toasts)).not.toHaveProperty('actions');
+    expect(shown(ui().toasts)!.text).toContain('Cy');
+    pass(LIFE.plain, false);
     expect(queue()).toEqual([]);
   });
   it('a knock offers nothing to who may not unlock, and then lives as long as a plain toast', () => {

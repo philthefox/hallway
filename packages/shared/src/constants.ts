@@ -1,5 +1,5 @@
 /** Raised whenever records or events change shape. A page that says another number is told to reload. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 export const TILE = 32;
 /** The shortest meeting a room is booked for, in minutes: the office refuses a shorter one (`too_short`), and the form says so before it asks. */
 export const BOOKING_MIN_MINUTES = 5;
@@ -7,6 +7,14 @@ export const STEP_MS = 140;
 export const RUN_STEP_MS = 70;
 export const TURN_TAP_MS = 90;
 export const SETTLE_MS = 300;
+/** How long a figure stands still on a chair before it sits down by itself: longer than a step, so a walk across a chair does not sit, even with a slow connection. */
+export const SIT_DWELL_MS = 500;
+/** The times "Bin konzentriert" can be set for, in minutes. Without one it holds until the member ends it. */
+export const FOCUS_MINUTES = [30, 60, 90] as const;
+/** How long a request to talk to someone focused waits before the same person may ask again by walking up, ms. */
+export const FOCUS_ASK_GAP_MS = 60_000;
+/** How long "Annehmen" of such a request lets the two talk before they stand together, ms: once together, they stay so. */
+export const FOCUS_ADMIT_MS = 120_000;
 export const FLUSH_MS = 50;
 export const PING_MS = 5000;
 export const TIMEOUT_MS = 15000;

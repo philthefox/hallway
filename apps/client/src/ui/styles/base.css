@@ -31,7 +31,8 @@ input::placeholder { color: var(--vo-color-text-muted); opacity: 1; }
 kbd { padding: 1px 6px; border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-bottom-width: var(--vo-border-width-strong); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-surface); font: inherit; font-size: 12px; }
 /* The focus of the keyboard is a line around the thing, in a colour that stands out on every surface of the theme. */
 :focus-visible { outline: var(--vo-border-width-focus) solid var(--vo-color-focus-ring); outline-offset: 2px; }
-input:focus, select:focus { outline: var(--vo-border-width-focus) solid var(--vo-color-focus-ring); outline-offset: 1px; }
+/* `:where` keeps this as weak as a single class: a field of a component that draws its own focus (`.vo-input`, the palette) says `outline: none` and wins, wherever its rule stands. */
+:where(input, select):focus { outline: var(--vo-border-width-focus) solid var(--vo-color-focus-ring); outline-offset: 1px; }
 /* A dialog or a heading that takes the focus from the page itself, to be read out: no line for that. */
 [tabindex='-1']:focus { outline: none; }
 /* A finger, or a window as narrow as a sheet (the number of the map area): nothing to press is lower than this. */

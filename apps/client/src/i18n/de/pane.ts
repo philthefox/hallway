@@ -56,6 +56,7 @@ export const pane: Record<keyof typeof en, Message> = {
   'card.notJoined': 'War noch nicht in Hallway. Den Teams-Status siehst du trotzdem hier.',
   'people.notJoined': 'Noch nicht in Hallway',
   'card.brb': 'Ist gleich wieder da.',
+  'card.focus': 'Ist gerade konzentriert. Wer hingeht, fragt erst, ob ein Gespräch passt.',
 
   // ---- calendar ------------------------------------------------------------------------------
   'cal.today': 'Heute',

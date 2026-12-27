@@ -31,7 +31,7 @@ Main files in `apps/server/src/`:
 | Scope | Used for |
 |-------|----------|
 | `Presence.Read` | Reading the person's own presence |
-| `Presence.ReadWrite` | Setting a presence session ("in a call") and the preferred presence (DND, be right back) |
+| `Presence.ReadWrite` | Setting a presence session ("in a call") and the preferred presence (DND, be right back, busy while focusing) |
 | `Calendars.Read` | The calendar panel, and finding bookings and scheduled Teams meetings |
 | `Calendars.ReadWrite` | Booking a room (an event in the organiser's calendar) and cancelling it |
 | `OnlineMeetings.ReadWrite` | Creating and deleting the Teams meetings for rooms and groups |
@@ -107,6 +107,7 @@ Once a second the runtime works out a "want" for each connected member:
 | In a conversation with at least one other person | `call` | `POST /users/{oid}/presence/setPresence` with `Busy` / `InACall`, `PT10M`, `sessionId` = the app's client id. Renewed every 4 min while still wanted. |
 | Chose "busy" in the office | `dnd` | `setUserPreferredPresence` with `DoNotDisturb`, `PT8H` |
 | Chose "be right back" | `brb` | `setUserPreferredPresence` with `BeRightBack`, `PT1H`. Renewed every 30 min while still wanted. |
+| Chose "Bin konzentriert" (focusing) | `focus` | `setUserPreferredPresence` with `Busy` / `Busy`, `PT1H`. Renewed every 30 min while still wanted. Graph cannot set Teams' own "Focusing" (a Viva Insights activity under do not disturb, which would also silence Teams), so it shows as Busy. A Teams call or meeting meanwhile shows busy for its length, then focusing comes back unless its time ran out. |
 | None of these | none | `clearPresence` / `clearUserPreferredPresence` |
 
 Writes are queued per person, so only one runs at a time. The last answer is kept in memory for

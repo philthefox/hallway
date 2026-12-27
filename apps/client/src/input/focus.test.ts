@@ -27,7 +27,7 @@ describe('which keys belong to the map', () => {
   });
   it('lets the keys + - and 0, and only those, act from a button of the zoom control', () => {
     const button = el('BUTTON', ['data-zoom-keys']);
-    // The control is not the map: walking, sitting and the rest stay with the map.
+    // The control is not the map: walking, waving and the rest stay with the map.
     expect(mapKeysAct(button)).toBe(false);
     expect(zoomKeysAct(button)).toBe(true);
     expect(zoomKeysAct(el('DIV', ['data-zoom-keys']))).toBe(true);
@@ -53,7 +53,7 @@ describe('where the focus goes after a click', () => {
     expect(pointerClick({})).toBe(false);
   });
   it('hands the focus back to the map after a tool, a zoom button, or a button of the rail that closed a panel', () => {
-    // "Do not disturb", "raise hand", "stand up", "to my desk": pressed or not, they open nothing.
+    // "Do not disturb", "raise hand", "to my desk": pressed or not, they open nothing.
     expect(clickReturnsToMap(button(['data-map-tools'], { 'aria-pressed': 'true' }), onButton)).toBe(true);
     expect(clickReturnsToMap(button(['data-map-tools'], { 'aria-pressed': 'false' }), onButton)).toBe(true);
     expect(clickReturnsToMap(button(['data-map-tools']), onButton)).toBe(true);
@@ -157,6 +157,9 @@ describe('G, be right back', () => {
     expect(commandOf({ key: 'g', code: 'KeyG' }, map)).toEqual({ kind: 'brb' });
     expect(commandOf({ key: 'G', code: 'KeyG', shiftKey: true }, map)).toEqual({ kind: 'brb' });
     expect(commandOf({ key: 'g', code: 'KeyG' }, el('BODY'))).toEqual({ kind: 'brb' });
+    // C for "konzentriert": focusing, on the map only, not while typing.
+    expect(commandOf({ key: 'c', code: 'KeyC' }, map)).toEqual({ kind: 'focus' });
+    expect(commandOf({ key: 'c', code: 'KeyC' }, el('INPUT'))).toBeNull();
     expect(commandOf({ key: 'g', code: 'KeyG' }, el('INPUT'))).toBeNull();
     expect(commandOf({ key: 'g', code: 'KeyG' }, el('BUTTON', [TOOLS_MARK]))).toBeNull();
     expect(commandOf({ key: 'g', code: 'KeyG', repeat: true }, map)).toBeNull();

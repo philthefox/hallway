@@ -49,6 +49,7 @@ export const core = {
   'status.away': 'Away',
   'status.busy': 'Do not disturb',
   'status.brb': 'Be right back',
+  'status.focus': 'Focusing',
   'status.offline': 'Offline',
   'status.teams.call': 'In a Teams call',
   'status.teams.meeting': 'In a meeting',

@@ -31,7 +31,7 @@ export function press(id: number, actionId: string): boolean {
 // ---- what other people do, said as a toast that offers the answer --------------
 
 /** Sends a command to the office (`office.act`). False when there is no connection to send it on. Handed in, so that this needs no office. */
-export type Send = (name: 'social.wave' | 'move.toMember' | 'group.unlock' | 'guest.admit' | 'guest.deny', args?: Record<string, unknown>) => boolean;
+export type Send = (name: 'social.wave' | 'social.admit' | 'move.toMember' | 'group.unlock' | 'guest.admit' | 'guest.deny', args?: Record<string, unknown>) => boolean;
 /** Says so when a command was not sent, and answers whether it was: the answer of the action, by which the toast stays or leaves (`press`). */
 const orNotSent = (sent: boolean): boolean => { if (!sent) useUi.getState().toast(say('toast.notSent'), 'warn'); return sent; };
 
@@ -52,6 +52,20 @@ export function saidKnock(from: { name: string }, mayUnlock: boolean, send: Send
   return useUi.getState().toast(say('toast.knock', { name: from.name }), 'info', mayUnlock ? { actions: [
     { id: 'unlock', label: say('toast.act.unlock'), run: () => orNotSent(send('group.unlock')) },
   ] } : undefined);
+}
+
+/**
+ * Someone walked up to the person while they are focused ("Bin konzentriert"): "Cy möchte kurz mit dir sprechen", with
+ * "Annehmen", which lets them in (`social.admit`); the two talk then. Not answering leaves them standing apart.
+ */
+export function saidAsk(from: { id: string; name: string }, send: Send): number {
+  return useUi.getState().toast(say('toast.ask', { name: from.name }), 'info', { actions: [
+    { id: 'admit', label: say('toast.act.accept'), run: () => orNotSent(send('social.admit', { memberId: from.id })) },
+  ] });
+}
+/** The person walked up to someone focused: they are told that they asked, and that the other decides. */
+export function saidAsked(to: { name: string }): number {
+  return useUi.getState().toast(say('toast.asked', { name: to.name }));
 }
 
 /** Time passes for the toast on screen. */
