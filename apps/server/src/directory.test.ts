@@ -360,9 +360,17 @@ describe('desks of the floor plan named by a first name', () => {
     server = await startServer(ms.settings({ teamsConsent: 'organisation', ownerEmails: ['olga@example.test'], directory: { graphUrl: ms.graphUrl, everyMs: 3600000, startDelayMs: 3600000 }, rateLimits: { ...DEFAULT_RATE_LIMITS, directory: 500 } }));
     olga = await (await ms.signIn(server.base, OLGA)).connect();
     const db = server.db, free = server.runtime.desks().filter(d => !d.memberId).map(d => d.areaId);
+    // Six of the placeholders below sit at a desk; the floor plan leaves five free. The sixth desk is taken from a placeholder
+    // of the floor plan that no one in this test is named like. (Without it the last one got `undefined` as its desk, which
+    // Node 24's node:sqlite refuses and newer versions store as no desk.)
+    const spare = db.allMembers().find(m => m.provider === 'seed' && m.desk_area_id != null && m.name !== 'Pippa' && !/^(Olga|Robinus|Emilo|Novax|Idalia|Ottilie|Olek|Ottokar)/.test(m.name))!;
+    free.push(spare.desk_area_id!);
+    db.sql.prepare('DELETE FROM memberships WHERE id = ?').run(spare.id);
     const seat = (name: string, desk = true) => {
       const user = db.createUser({ provider: 'seed', tenant_id: '', subject: `seed-${name}`, email: '', name });
-      const m = db.createMembership(user.id, 'member', desk ? free.shift()! : null);
+      const deskAreaId = desk ? free.shift() : null;
+      if (deskAreaId === undefined) throw new Error(`no free desk left for ${name}`);
+      const m = db.createMembership(user.id, 'member', deskAreaId);
       db.sql.prepare('UPDATE memberships SET last_x = 3, last_y = 4 WHERE id = ?').run(m.id);
       return { userId: user.id, id: m.id, desk: m.desk_area_id! };
     };
