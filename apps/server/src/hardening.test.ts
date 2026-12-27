@@ -421,7 +421,7 @@ describe('limits', () => {
   });
   it('tells a page of an older version to load anew, and does not count that against the address', async () => {
     const s = await teamsServer({ teams: null, rateLimits: { ...DEFAULT_RATE_LIMITS, socketIp: 2 } });
-    expect(PROTOCOL_VERSION).toBe(7);
+    expect(PROTOCOL_VERSION).toBe(8);
     const member = await inTeams(s.base, { oid: 'oid-old-tab', name: 'Old Tab' });
     /** The page as it was before the update: it knows the version before this one. */
     const outdated = async () => {

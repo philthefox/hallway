@@ -73,7 +73,7 @@ export const hintSkip = (s: Scope) => s.getByTestId('hint-skip');
 export interface Probe {
   frames: number; redraws: number; tags: number; texts?: number; self?: { x: number; y: number } | null; world?: 'day' | 'evening' | 'plan';
   /** The tile the person stands on, as the page has it (its own prediction included), and where the corner of the map lies on the page. */
-  at?: { x: number; y: number } | null; origin?: { x: number; y: number }; zoom?: number;
+  at?: { x: number; y: number; seated?: boolean; dir?: number } | null; origin?: { x: number; y: number }; zoom?: number;
   /** The name plates of the rooms that are drawn, by the id of the room's area, with where they lie on the page (CSS px). */
   plates?: { id: number; x: number; y: number; w: number; h: number }[];
   /** The marks after the name on each figure's tag, by member id (tags.ts `MARKS`). */

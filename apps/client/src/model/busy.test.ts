@@ -91,6 +91,8 @@ describe('when a sound may play', () => {
     expect(quietFor({ ...me, teamsNote: 'dnd' })).toBe(true);
     expect(quietFor({ ...me, status: 'away' })).toBe(true);
     expect(quietFor({ ...me, status: 'brb' as MemberRecord['status'] })).toBe(true);
+    // Focusing: the office's own sounds stay quiet.
+    expect(quietFor({ ...me, status: 'focus' })).toBe(true);
     expect(quietFor(undefined)).toBe(true);
   });
 });

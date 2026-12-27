@@ -12,7 +12,7 @@ import { useUi } from '../../store.ts';
 import { Button } from '../kit/Button.tsx';
 import { deskLabel, deskRefusal } from '../common/desks.ts';
 import { bookingArrived } from '../pane/adopted.ts';
-import { saidDeclined, saidKnock, saidWave, type Send } from '../dock/state.ts';
+import { saidAsk, saidAsked, saidDeclined, saidKnock, saidWave, type Send } from '../dock/state.ts';
 import { currentTheme, onTheme } from '../theme.ts';
 import { announce } from './Announcer.tsx';
 import { syncInsets } from './insets.ts';
@@ -160,6 +160,12 @@ export function MapArea() {
         // Only who is in a locked conversation and may unlock it is offered to.
         saidKnock(from, !!office.myGroup()?.locked && permissions.includes('group.lock'), send);
         stageRef.current?.ripple(from.id, 'knock');
+      } else if (e.kind === 'ask' && from) {
+        // Someone walked up while the person is focused: a quiet request, no sound (ui/dock/state.ts).
+        saidAsk(from, send);
+      } else if (e.kind === 'asked') {
+        const to = office.mirror.member(e.to);
+        if (to) saidAsked(to);
       }
       // The office sends a notice as a code (words.ts). One the page has no sentence for is said in general, with its code.
       else if (e.kind === 'notice') {
@@ -168,7 +174,7 @@ export function MapArea() {
         if ('key' in n && n.key === 'toast.booking.declined') saidDeclined(n.room, n.slot, n.subject);
         // A booking that was said to have failed is there after all (ui/pane/adopted.ts).
         else if ('key' in n && n.key === 'book.done') bookingArrived(n);
-        else toast('raw' in n ? n.raw : n.key === 'manage.error.generic' ? sayNow('common.code', { text: sayNow(n.key), code: n.code }) : sayNow(n.key), 'warn');
+        else toast('raw' in n ? n.raw : n.key === 'manage.error.generic' ? sayNow('common.code', { text: sayNow(n.key), code: n.code }) : sayNow(n.key), 'key' in n && n.key === 'toast.focusOver' ? 'info' : 'warn');
       }
       // The link is not part of the event: the card of the conversation offers to join.
       // Who has the deck in front of them reads it there already: for them it is only said aloud.

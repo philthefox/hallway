@@ -20,7 +20,7 @@ export function typingIn(el: FocusLike | null | undefined): boolean {
 }
 
 /**
- * Whether the keys of the map (walking, sitting, the status, the zoom, stepping out of a
+ * Whether the keys of the map (walking, waving, the status, the zoom, stepping out of a
  * conversation) act for a key pressed on this element: only with the focus on the map itself, or
  * on nothing at all, which is the page (`body`). Never from a button, a list or anything else that
  * can hold the focus: there the keys are that element's. (One exception: `zoomKeysAct`.)
@@ -59,7 +59,7 @@ export const walkDir = (code: string): 0 | 1 | 2 | 3 | undefined => KEY_DIR[code
 /** What a key asks for. `toMap` is Escape from a list or a bar: the focus goes back to the map. */
 export type Command =
   | { kind: 'walk'; dir: 0 | 1 | 2 | 3 }
-  | { kind: 'busy' | 'brb' | 'hand' | 'toDesk' | 'interact' | 'list' | 'keys' | 'palette' | 'escape' | 'toMap' | 'enter' | 'zoomIn' | 'zoomOut' | 'overview' | 'feierabend' };
+  | { kind: 'busy' | 'brb' | 'focus' | 'hand' | 'toDesk' | 'interact' | 'list' | 'keys' | 'palette' | 'escape' | 'toMap' | 'enter' | 'zoomIn' | 'zoomOut' | 'overview' | 'feierabend' };
 
 /** What of a key event this needs. */
 export interface KeyLike { key: string; code: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean; repeat?: boolean }
@@ -99,6 +99,8 @@ function commandAt(e: KeyLike, at: FocusLike | null | undefined): Command | null
     case 'b': return { kind: 'busy' };
     // G for "gleich zurück": be right back, and back again.
     case 'g': return { kind: 'brb' };
+    // C for "concentrated", "konzentriert": focusing, and not any more.
+    case 'c': return { kind: 'focus' };
     case 'h': return { kind: 'hand' };
     // F for "Feierabend" (finished): leaving the office for the day, and back again the same day (docs/architecture/08-presence-end-of-day.md).
     case 'f': return { kind: 'feierabend' };

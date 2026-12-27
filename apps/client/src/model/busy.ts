@@ -110,11 +110,11 @@ const SOUND_KEY = 'vo.sounds';
 export function soundsOn(): boolean { try { return localStorage.getItem(SOUND_KEY) === '1'; } catch { return false; } }
 export function setSoundsOn(on: boolean): void { try { if (on) localStorage.setItem(SOUND_KEY, '1'); else localStorage.removeItem(SOUND_KEY); } catch { /* storage is off: no sound */ } }
 
-/** Whether the person is somewhere a sound would disturb: in a meeting or a call, on do not disturb, away or right back. */
+/** Whether the person is somewhere a sound would disturb: in a meeting or a call, on do not disturb, focusing, away or right back. */
 export function quietFor(me: MemberRecord | null | undefined): boolean {
   if (!me) return true;
   const note = me.teamsNote ?? '';
-  return me.status === 'busy' || me.status === 'away' || (me.status as string) === 'brb' || !!me.inMeeting || !!me.teamsCall || ['call', 'meeting', 'presenting', 'dnd', 'brb', 'away'].includes(note);
+  return me.status === 'busy' || me.status === 'focus' || me.status === 'away' || me.status === 'brb' || !!me.inMeeting || !!me.teamsCall || ['call', 'meeting', 'presenting', 'dnd', 'brb', 'away'].includes(note);
 }
 
 /**

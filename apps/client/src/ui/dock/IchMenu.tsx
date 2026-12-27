@@ -9,6 +9,7 @@ import { controls } from '../../input/controls.ts';
 import { roleLabel } from '../people.tsx';
 import { openDialog } from './state.ts';
 import { goFeierabend } from '../../input/feierabend.ts';
+import { FOCUS_MINUTES } from '@vo/shared';
 
 /**
  * The person's own menu, behind their portrait at the start of the dock: who they are and how they
@@ -31,11 +32,17 @@ export function IchMenu({ anchor, open, onClose, onCover }: { anchor: HTMLElemen
   const go = (fn: () => void) => () => { save(); onClose(); fn(); };
   const full = useUi.getState().openFull;
   const brb = me.status === 'brb';
+  const focus = me.status === 'focus';
   const talking = useOffice(() => !!office.myGroup());
   const out = useUi(s => s.out);
   const items: MenuItem[] = [
     // Next to how the person is: stepping away for a moment, and back. A switch: its name stays, whether it is on is said by its check.
     ...(permissions.includes('presence') ? [{ id: 'brb', label: t('dock.ich.brb'), icon: 'clock' as const, checked: brb, toggle: true, testid: 'ich-brb', onSelect: go(() => controls.shortcut('brb')) }] : []),
+    // Focusing: until ended (also C and the bar), or, while it is off, for a while; the office ends it when the time is up.
+    ...(permissions.includes('presence') ? [
+      { id: 'focus', label: t('dock.ich.focus'), icon: 'focus' as const, checked: focus, toggle: true, keys: 'C', testid: 'ich-focus', onSelect: go(() => controls.shortcut('focus')) },
+      ...(focus ? [] : FOCUS_MINUTES.map(minutes => ({ id: `focus-${minutes}`, label: t('dock.ich.focusFor', { minutes }), icon: 'clock' as const, testid: `ich-focus-${minutes}`, onSelect: go(() => { office.act('presence.setFocus', { focus: true, minutes }); }) }))),
+    ] : []),
     // Leaving for the day: an action, not a switch; once chosen, the self card takes over (docs/architecture/08-presence-end-of-day.md).
     ...(permissions.includes('presence') && me.role !== 'guest' && !out ? [{
       id: 'feierabend', label: t('dock.ich.feierabend'), icon: 'sunset' as const, keys: 'F', testid: 'ich-feierabend',

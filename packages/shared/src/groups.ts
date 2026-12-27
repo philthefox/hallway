@@ -21,6 +21,22 @@ export const zoneOf = (f: CompiledFloor, m: { x: number; y: number }): number =>
 
 /** Do not disturb, and "be right back": walking up to them starts no conversation (rule 5). */
 export const keepsApart = (m: { status: string }): boolean => m.status === 'busy' || m.status === 'brb';
+/** "Bin konzentriert": who walks up to them knocks first (rule 5b), and they let them in or not. */
+export const focusing = (m: { status: string }): boolean => m.status === 'focus';
+/** A status the member chose themselves: being idle or back at the keyboard does not overwrite it. */
+export const ownStatus = (m: { status: string }): boolean => keepsApart(m) || focusing(m);
+
+/**
+ * Rule 5b, for two who would talk by every other rule: whether "Bin konzentriert" keeps them apart, and who asks whom.
+ * Who came last walked up (`lastMoved`, the later step); someone focused who walks up to others chose to, and talks.
+ * Somebody focused who was walked up to is asked first. Null: nothing keeps them apart.
+ */
+export function focusBlock(p: { id: string; status: string }, q: { id: string; status: string }, lastMoved: (id: string) => number): { from: string; to: string } | null {
+  if (!focusing(p) && !focusing(q)) return null;
+  const pCame = lastMoved(p.id) >= lastMoved(q.id);
+  const [came, stood] = pCame ? [p, q] : [q, p];
+  return focusing(stood) ? { from: came.id, to: stood.id } : null;
+}
 
 export interface GroupInput {
   floor: CompiledFloor;
@@ -30,10 +46,16 @@ export interface GroupInput {
   /** False while the member is walking (rule 7). */
   settled(id: string): boolean;
   newGroupId(): string;
+  /** When each member last took a step (0: not since the office started). Who stepped last walked up (rule 5b). */
+  lastMoved?(id: string): number;
+  /** Whether `focused` let `came` in ("Annehmen" of a request from `came`, rule 5b). One way only: it lifts no block for the other direction. */
+  admitted?(focused: string, came: string): boolean;
 }
 
 export interface GroupOutput {
   groups: GroupRecord[];
+  /** Rule 5b: who stands at someone focused, settled, and is not let in yet: a request from `from` to `to`. */
+  asks: { from: string; to: string }[];
 }
 
 /**
@@ -59,6 +81,16 @@ export function computeGroups(input: GroupInput): GroupOutput {
     return r;
   };
   const union = (a: string, b: string) => { parent.set(find(a), find(b)); };
+  const asks: { from: string; to: string }[] = [];
+  const lastMoved = input.lastMoved ?? (() => 0);
+  /** Rule 5b, asked once the other rules would put the two together: someone focused talks only to whom they let in, or kept talking to. */
+  const join = (p: MemberRecord, q: MemberRecord, settled: boolean) => {
+    const found = wereTogether(p.id, q.id) ? null : focusBlock(p, q, lastMoved);
+    // Only the focused one lets in, and only the one who came: a grant the other way round counts for nothing.
+    const block = found && input.admitted?.(found.to, found.from) ? null : found;
+    if (!block) { union(p.id, q.id); return; }
+    if (settled) asks.push(block);
+  };
 
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
     const p = live[i], q = live[j];
@@ -67,11 +99,12 @@ export function computeGroups(input: GroupInput): GroupOutput {
     if (lp !== lq) continue;                                                      // rule 6
     const zp = zone.get(p.id)!, zq = zone.get(q.id)!;
     if (zp !== zq) continue;                                                      // rule 4
-    if (zp !== 0) { union(p.id, q.id); continue; }                                // rule 2
+    const settled = input.settled(p.id) && input.settled(q.id);
+    if (zp !== 0) { join(p, q, settled); continue; }                              // rule 2
     const follows = p.following === q.id || q.following === p.id;
-    if (follows && tileDistance(p, q) <= 2.9) { union(p.id, q.id); continue; }    // rule 3
+    if (follows && tileDistance(p, q) <= 2.9) { join(p, q, settled); continue; }  // rule 3
     if (!adjacent(floor, p, q)) continue;                                         // rule 1
-    if (wereTogether(p.id, q.id) || (input.settled(p.id) && input.settled(q.id))) union(p.id, q.id); // rule 7
+    if (wereTogether(p.id, q.id) || settled) join(p, q, settled);                 // rule 7
   }
 
   const components = new Map<string, string[]>();
@@ -95,5 +128,6 @@ export function computeGroups(input: GroupInput): GroupOutput {
     const z = zone.get(ids[0])!;
     groups.push({ id: best?.id ?? input.newGroupId(), memberIds: [...ids].sort(), locked: best?.locked ?? false, roomId: z || null, meeting: best?.meeting ?? false });
   }
-  return { groups };
+  // Who ended up in one conversation anyway (through somebody else) has nothing to ask.
+  return { groups, asks: asks.filter(k => find(k.from) !== find(k.to)) };
 }

@@ -69,9 +69,9 @@ export function callLine(m: MemberRecord): string {
   return partner ? t('call.pair', { time, name: partner.name }) : t('call.since', { time });
 }
 
-/** The short line about someone when nothing else is known: what Teams says, "be right back", their own text, where they stand, their status. */
+/** The short line about someone when nothing else is known: what Teams says, "be right back" or focusing, their own text, where they stand, their status. */
 export function aboutLine(m: MemberRecord): string {
-  return teamsNote(m) || (m.online && m.status === 'brb' ? statusLabel('brb') : '') || fictional(m.statusText, say) || (m.online ? whereIs(m) || statusLabel(m.status) : m.joined === false ? say('people.notJoined') : statusLabel(m.off === 'feierabend' ? 'feierabend' : 'offline'));
+  return teamsNote(m) || (m.online && (m.status === 'brb' || m.status === 'focus') ? statusLabel(m.status) : '') || fictional(m.statusText, say) || (m.online ? whereIs(m) || statusLabel(m.status) : m.joined === false ? say('people.notJoined') : statusLabel(m.off === 'feierabend' ? 'feierabend' : 'offline'));
 }
 
 // ---- where someone works today, from Aya ------------------------------------------------------------

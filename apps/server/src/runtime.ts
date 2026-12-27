@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { cleanName, sameName, DEFAULT_OUTFIT, DEFAULT_TIME_ZONE, EVENING_AWAY_MS, FEIERABEND_FROM_DEFAULT, FEIERABEND_UNDO_MS, NIGHT_RESET_HOUR, WALK_OUT_MS, afterThreshold, entranceDoor, isClockTime, officeDay,
   ACTIONS, ACTION_BUCKET, DESK_RETURN_MS, FLUSH_MS, FOLLOW_MAX_TILES, OFFLINE_GRACE_MS, PATH_MAX_NODES, RUN_STEP_MS,
-  PERSIST_POSITION_MS, PROTOCOL_VERSION, RecordStore, SERVER_ACTIONS, SETTLE_MS, STEP_BUCKET, STEP_MS, TIMEOUT_MS,
-  OFFICE_SWITCHES, can, compileFloor, keepsApart, computeGroups, findPath, isActionName, isServerActionName, isWalkable, permissionsOf, roomAt, tileDistance, wallOnEdge, zoneOf,
+  PERSIST_POSITION_MS, PROTOCOL_VERSION, RecordStore, SERVER_ACTIONS, SETTLE_MS, SIT_DWELL_MS, FOCUS_ADMIT_MS, FOCUS_ASK_GAP_MS, STEP_BUCKET, STEP_MS, TIMEOUT_MS,
+  OFFICE_SWITCHES, can, compileFloor, keepsApart, ownStatus, computeGroups, findPath, isActionName, isServerActionName, isWalkable, permissionsOf, roomAt, seatFor, sitPatches, tileDistance, wallOnEdge, zoneOf,
   type Ack, type AckError, type BookingItem, type ByeReason, type CompiledFloor, type Dir, type OfficeSwitch,
   type GroupRecord, type Layout, type LayoutArea, type MeetingRecord, type MemberRecord, type VisitorRecord, type Outfit, type Patch, type RecordType,
   type Role, type ServerActionName, type ServerEvent, type ServerMessage, type TeamsNote, type AyaStatus, type BusyRecord, cleanActivity,
@@ -56,7 +56,7 @@ export function makeConn(memberId: string, send: Conn['send'], close: Conn['clos
 }
 
 /** What the office writes to Teams: a call for a conversation, do not disturb, or "be right back" chosen here. */
-export type TeamsWant = 'call' | 'dnd' | 'brb';
+export type TeamsWant = 'call' | 'dnd' | 'brb' | 'focus';
 /**
  * The safety cap: someone in the office of whom nothing has been heard for this long (no input on a
  * page, no page in front of them, no Teams presence but away or offline) leaves (`sweep`, reason `cap`).
@@ -143,6 +143,16 @@ export class SpaceRuntime {
   private log: Patch[] = [];
   private areas = new Map<number, LayoutArea>();
   private lastStep = new Map<string, number>();
+  /** Who came to a stop on a chair without sitting (a step onto it, a step against a wall from it), and when: they sit down after `SIT_DWELL_MS` (`runAutoSit`). */
+  private seatSince = new Map<string, number>();
+  /** "Bin konzentriert" set for a while: when it ends (`runFocusTimers`). */
+  private focusUntil = new Map<string, number>();
+  /** Requests to talk to someone focused (groups.ts rule 5b), by `from>to`: when last asked, so that standing there asks once a minute at most. */
+  private asked = new Map<string, number>();
+  /** Who someone focused let in, by `a|b` in either order: until when the two may start to talk. */
+  private admits = new Map<string, number>();
+  /** Focusing members whom a Teams call or meeting made busy for its length: focusing again after it, if its time is not up. */
+  private focusBeforeTeams = new Set<string>();
   private autoWalk = new Map<string, { path: Dir[]; at: number; goal: string; sit: boolean; run: boolean }>();
   private offlineTimers = new Map<string, NodeJS.Timeout>();
   private dirtyPositions = new Set<string>();
@@ -203,7 +213,7 @@ export class SpaceRuntime {
    * are gone: a restart announces nothing.
    */
   private restorePresent(): void {
-    let saved: { at?: unknown; ids?: unknown; status?: Record<string, unknown> };
+    let saved: { at?: unknown; ids?: unknown; status?: Record<string, unknown>; until?: Record<string, unknown> };
     try { saved = JSON.parse(this.db.setting(PRESENT_KEY) ?? '{}'); } catch { return; }
     if (typeof saved.at !== 'number' || !Array.isArray(saved.ids) || Date.now() - saved.at > RESTORE_PRESENT_MS) return;
     for (const id of saved.ids) {
@@ -215,7 +225,11 @@ export class SpaceRuntime {
       }
       this.set('member', id, 'online', true);
       const status = saved.status?.[id];
-      this.set('member', id, 'status', status === 'busy' || status === 'brb' ? status : 'active');
+      // Focusing for a while: the time runs on from where it was, and a time already up ends it.
+      const until = saved.until?.[id];
+      const over = status === 'focus' && typeof until === 'number' && until <= Date.now();
+      if (status === 'focus' && typeof until === 'number' && !over) this.focusUntil.set(id, until);
+      this.set('member', id, 'status', !over && (status === 'busy' || status === 'brb' || status === 'focus') ? status : 'active');
       this.reconsiderDetached(id);
     }
     this.flush();
@@ -227,10 +241,12 @@ export class SpaceRuntime {
     const present = [...this.members()].filter(m => m.online && m.role !== 'guest' && !m.waiting).sort((a, b) => a.id < b.id ? -1 : 1);
     const ids = present.map(m => m.id);
     // The status a person chose here goes along, so that a deploy keeps it (and what it wrote to Teams).
-    const status = Object.fromEntries(present.filter(m => m.status === 'busy' || m.status === 'brb').map(m => [m.id, m.status]));
-    const text = JSON.stringify([ids, status]), now = Date.now();
+    // Focusing that a Teams call made busy for a moment is written as focusing; a time chosen with it goes along, so that it still ends.
+    const status = Object.fromEntries(present.filter(m => ownStatus(m)).map(m => [m.id, this.focusBeforeTeams.has(m.id) ? 'focus' : m.status]));
+    const until = Object.fromEntries([...this.focusUntil].filter(([id]) => status[id] === 'focus'));
+    const text = JSON.stringify([ids, status, until]), now = Date.now();
     if (!force && text === this.presentWritten && now - this.presentWrittenAt < SEEN_REFRESH_MS) return;
-    this.db.setSetting(PRESENT_KEY, JSON.stringify({ at: now, ids, status }));
+    this.db.setSetting(PRESENT_KEY, JSON.stringify({ at: now, ids, status, until }));
     this.presentWritten = text; this.presentWrittenAt = now;
   }
 
@@ -360,7 +376,7 @@ export class SpaceRuntime {
     if (!m || !this.crowded(m.x, m.y, id)) return;
     const [x, y] = this.clearTileNear(m.x, m.y, id) ?? this.spawnTile(id, false);
     this.set('member', id, 'x', x); this.set('member', id, 'y', y);
-    this.set('member', id, 'seated', false);
+    this.settleOn(id, x, y);
   }
   private calm: [number, number][] | null = null;
   private justArrived: { tile: [number, number]; at: number; id: string }[] = [];
@@ -467,7 +483,8 @@ export class SpaceRuntime {
         const [x, y] = !brief && !atOwnDesk && this.crowded(lx, ly, m.id) ? this.clearTileNear(lx, ly, m.id) ?? this.spawnTile(m.id, false)
           : this.standsThere(lx, ly, m.id) ? this.nearestTile(lx, ly, (tx, ty) => !this.standsThere(tx, ty, m.id)) ?? this.spawnTile(m.id, false) : [lx, ly];
         this.set('member', m.id, 'x', x); this.set('member', m.id, 'y', y);
-        this.set('member', m.id, 'seated', false);
+        // Back on a chair (a reload, a connection that dropped while seated): seated again, as the position says.
+        this.settleOn(m.id, x, y);
       }
       this.set('member', m.id, 'online', true);
       this.set('member', m.id, 'status', 'active');
@@ -617,7 +634,7 @@ export class SpaceRuntime {
       const door = this.door();
       if (m.following) this.set('member', id, 'following', null);
       this.stopFollowersOf(id);
-      if (m.status === 'brb' || m.status === 'busy') this.set('member', id, 'status', 'active');
+      if (ownStatus(m)) this.set('member', id, 'status', 'active');
       if (!o.still && door && (m.x !== door[0] || m.y !== door[1]) && this.walkTo(id, door[0], door[1])) {
         this.walkCap.set(id, { until: Date.now() + WALK_OUT_MS, x: door[0], y: door[1], then: 'leave' });
         return;
@@ -640,7 +657,7 @@ export class SpaceRuntime {
     const m = this.member(id)!;
     const [x, y] = this.standsThere(u.x, u.y, id) ? this.nearestTile(u.x, u.y, (tx, ty) => !this.standsThere(tx, ty, id)) ?? [u.x, u.y] : [u.x, u.y];
     this.set('member', id, 'x', x); this.set('member', id, 'y', y); this.set('member', id, 'dir', u.dir);
-    this.set('member', id, 'seated', u.seated && x === u.x && y === u.y);
+    this.settleOn(id, x, y);
     if (!m.online) { this.set('member', id, 'online', true); this.absentSince.delete(id); }
     this.set('member', id, 'status', u.status);
     this.flush();
@@ -694,7 +711,8 @@ export class SpaceRuntime {
   private nudge(kind: Nudge, fromId: string, toIds: string[]): void {
     // Whatever goes wrong with telling Teams must not undo what happened in the office.
     // Nobody who is out ("Feierabend") is told anything (docs/architecture/08-presence-end-of-day.md).
-    try { this.onNudge(kind, fromId, toIds.filter(id => id !== fromId && !this.isOff(id))); } catch { /* nobody to tell */ }
+    // Nor is anyone focused ("Bin konzentriert"): the office's own notifications stay quiet for them.
+    try { this.onNudge(kind, fromId, toIds.filter(id => id !== fromId && !this.isOff(id) && this.member(id)?.status !== 'focus')); } catch { /* nobody to tell */ }
   }
 
   /** Which member's invitation a guest came in with (app.ts says so when the guest signs in). Forgotten with the guest. */
@@ -1008,9 +1026,12 @@ export class SpaceRuntime {
     const label = busy && m.online;
     if (label && m.status !== 'busy') {
       this.teamsBusy.add(id);
+      // A call while focusing: busy for the call, focusing again after it (unless its time ran out meanwhile).
+      if (m.status === 'focus') this.focusBeforeTeams.add(id);
       this.set('member', id, 'status', 'busy');
-    } else if (!label && this.teamsBusy.delete(id) && m.status === 'busy') {
-      this.set('member', id, 'status', 'active');
+    } else if (!label && this.teamsBusy.delete(id)) {
+      const back = this.focusBeforeTeams.delete(id) && (this.focusUntil.get(id) ?? Infinity) > Date.now();
+      if (m.status === 'busy') this.set('member', id, 'status', back ? 'focus' : 'active');
     }
     this.observeCall(id, callKindOf(activity));
   }
@@ -1032,16 +1053,16 @@ export class SpaceRuntime {
     if (JSON.stringify(m.teamsCall ?? null) !== JSON.stringify(value)) this.set('member', id, 'teamsCall', value);
   }
 
-  /** In a conversation: "in a call" in Teams. Do-not-disturb chosen here: do-not-disturb there. "Be right back" here: the same there. */
+  /** In a conversation: "in a call" in Teams. Do-not-disturb chosen here: do-not-disturb there. "Be right back" here: the same there. "Bin konzentriert": Busy there (teams.ts). */
   private trackTeamsWants(): void {
     const talking = new Set<string>();
     for (const g of this.store.table('group').values()) if (g.memberIds.length > 1) for (const id of g.memberIds) talking.add(id);
     const seen = new Set<string>();
     for (const m of this.members()) {
       seen.add(m.id);
-      if (m.status !== 'busy') this.teamsBusy.delete(m.id);
+      if (m.status !== 'busy') { this.teamsBusy.delete(m.id); this.focusBeforeTeams.delete(m.id); }
       const want: TeamsWant | null = !m.online || m.waiting || !this.switchOn('teamsPresence') ? null : talking.has(m.id) ? 'call'
-        : m.status === 'busy' && !this.teamsBusy.has(m.id) ? 'dnd' : m.status === 'brb' ? 'brb' : null;
+        : m.status === 'busy' && !this.teamsBusy.has(m.id) ? 'dnd' : m.status === 'brb' ? 'brb' : m.status === 'focus' ? 'focus' : null;
       if ((this.teamsWants.get(m.id) ?? null) === want) continue;
       if (want) this.teamsWants.set(m.id, want); else this.teamsWants.delete(m.id);
       this.onTeamsWant(m.id, want);
@@ -1326,6 +1347,8 @@ export class SpaceRuntime {
     const now = Date.now();
     this.runAutoWalk(now);
     this.runWalkCaps(now);
+    this.runAutoSit(now);
+    this.runFocusTimers(now);
     if (now >= this.followAt) { this.followAt = now + 150; this.runFollow(); }
     if (this.groupsDirty || now - this.lastAnyStep < SETTLE_MS + 2 * FLUSH_MS) this.recomputeGroups(now);
     if (now >= this.teamsAt) { this.teamsAt = now + 1000; this.trackTeamsWants(); }
@@ -1382,7 +1405,10 @@ export class SpaceRuntime {
       previousGroups: [...groups.values()],
       settled: id => now - (this.lastStep.get(id) ?? 0) >= SETTLE_MS,
       newGroupId: () => `g${++this.groupCounter}`,
+      lastMoved: id => this.lastStep.get(id) ?? 0,
+      admitted: (focused, came) => (this.admits.get(`${focused}>${came}`) ?? 0) > now,
     });
+    this.askFocused(out.asks, now);
     const nextGroups = new Map(out.groups.map(g => [g.id, g]));
     const gone: { id: string; memberIds: string[] }[] = [];
     for (const [id, g] of [...groups]) {
@@ -1413,6 +1439,9 @@ export class SpaceRuntime {
     const moved = patches.some(p => p[0] === 'set' && (p[3] === 'x' || p[3] === 'y'));
     for (const p of patches) this.patch(p);
     if (moved) { const now = Date.now(); this.lastStep.set(m.id, now); this.lastAnyStep = now; }
+    // Ended on a chair (or stood up on one by a step against a wall): it sits down once the figure stays there a moment.
+    const after = this.member(m.id)!;
+    if (!after.seated && this.floor.seats.has(after.y * this.floor.width + after.x)) this.seatSince.set(m.id, Date.now()); else this.seatSince.delete(m.id);
     return moved;
   }
 
@@ -1474,9 +1503,67 @@ export class SpaceRuntime {
   /** The room a tile lies in, by the same rule as `placeOf`. */
   roomIdAt(x: number, y: number): number | null { return roomAt(this.floor, x, y)?.id ?? null; }
 
+  /** Sits a member down on the chair they stand on, facing its way. Nothing when there is no chair, or somebody else sits on it already. */
+  /**
+   * Rule 5b: whoever stands at someone focused and is not let in asks them, quietly, once a minute at most. The one asked
+   * gets a request to let them in (`social.admit`); the one asking is told they asked. Nothing goes to Teams.
+   */
+  private askFocused(asks: { from: string; to: string }[], now: number): void {
+    for (const [k, at] of this.asked) if (now - at >= FOCUS_ASK_GAP_MS) this.asked.delete(k);
+    for (const [k, until] of this.admits) if (until <= now) this.admits.delete(k);
+    for (const { from, to } of asks) {
+      const k = `${from}>${to}`;
+      if (this.asked.has(k)) continue;
+      this.asked.set(k, now);
+      this.conns.get(to)?.events.push({ kind: 'ask', from });
+      this.conns.get(from)?.events.push({ kind: 'asked', to });
+    }
+    // Recomputed while someone is asked: once let in, the two talk without another step.
+    if (asks.length) this.groupsDirty = true;
+  }
+  /** "Bin konzentriert" for a while: ended when the time is up; forgotten once it ended otherwise. */
+  private runFocusTimers(now: number): void {
+    for (const [id, until] of [...this.focusUntil]) {
+      const m = this.member(id);
+      // Busy for a Teams call in between is still the same focusing: its time runs on.
+      const held = this.focusBeforeTeams.has(id);
+      if (!m || (m.status !== 'focus' && !held)) { this.focusUntil.delete(id); continue; }
+      if (now < until) continue;
+      this.focusUntil.delete(id);
+      this.focusBeforeTeams.delete(id);
+      if (m.status === 'focus') this.set('member', id, 'status', 'active');
+      this.conns.get(id)?.events.push({ kind: 'notice', text: 'Focus time is over.', code: 'focus_over' });
+    }
+  }
+
   private sitDown(id: string): void {
+    this.seatSince.delete(id);
     const m = this.member(id);
-    if (m) for (const p of ACTIONS['move.sit'].predict({ floor: this.floor }, m, { seated: true })) this.patch(p);
+    if (!m) return;
+    const dir = seatFor(this.floor, m, this.members());
+    if (dir != null) for (const p of sitPatches(m, dir)) this.patch(p);
+  }
+  /**
+   * A member put on a tile by the office (back in, an undo, moved clear) sits there by the same rule as everywhere (`seatFor`),
+   * facing the chair's way; anywhere else they stand.
+   */
+  private settleOn(id: string, x: number, y: number): void {
+    const dir = seatFor(this.floor, { id, x, y }, this.members());
+    this.set('member', id, 'seated', dir != null);
+    if (dir != null) this.set('member', id, 'dir', dir);
+  }
+
+  /**
+   * Sitting follows from the position: whoever came to a stop on a chair sits down after `SIT_DWELL_MS`, facing the chair's way.
+   * Passing over a chair does not sit, as the next step comes sooner; a walk of the office's own sits where it ends (`walkTo`).
+   */
+  private runAutoSit(now: number): void {
+    for (const [id, since] of [...this.seatSince]) {
+      if (now - since < SIT_DWELL_MS) continue;
+      const m = this.member(id);
+      if (!m || !m.online || m.seated || this.autoWalk.has(id)) { this.seatSince.delete(id); continue; }
+      this.sitDown(id);
+    }
   }
 
   private runAutoWalk(now: number): void {
@@ -1574,6 +1661,10 @@ export class SpaceRuntime {
         // Written first: if the database refuses, nothing has changed for anyone.
         if (name === 'presence.setText') this.db.saveStatusText(m.id, args.text);
         for (const p of def.predict({ floor: this.floor }, m, args)) this.patch(p);
+        if (name === 'presence.setFocus') {
+          if (args.focus && args.minutes) this.focusUntil.set(m.id, Date.now() + args.minutes * 60_000); else this.focusUntil.delete(m.id);
+          this.focusBeforeTeams.delete(m.id);
+        }
       }
       conn.acks.push([tx, true]);
       return;
@@ -1641,13 +1732,23 @@ export class SpaceRuntime {
       case 'presence.report':
         if (a.state !== 'active' && a.state !== 'away') return false;
         // Idle or back at the keyboard says nothing about a status chosen by hand: moving the mouse does not end "be right back".
-        if (!keepsApart(m)) this.set('member', m.id, 'status', a.state);
+        if (!ownStatus(m)) this.set('member', m.id, 'status', a.state);
         return true;
       case 'social.wave':
         if (!target || !target.online || target.waiting) return false;
         this.conns.get(target.id)?.events.push({ kind: 'wave', from: m.id });
         this.nudge('wave', m.id, [target.id]);
         return true;
+      case 'social.admit': {
+        // Only someone focused lets in, only who is in the office, and only who asked them within the last minute:
+        // nobody admits themselves. The grant is one way, from the one focused to the one who asked.
+        if (!target || !target.online || target.waiting || target.id === m.id || m.status !== 'focus') return false;
+        const askedAt = this.asked.get(`${target.id}>${m.id}`);
+        if (askedAt == null || Date.now() - askedAt >= FOCUS_ASK_GAP_MS) return false;
+        this.admits.set(`${m.id}>${target.id}`, Date.now() + FOCUS_ADMIT_MS);
+        this.groupsDirty = true;
+        return true;
+      }
       case 'social.follow':
         if (!target || !target.online || target.waiting || target.id === m.id || target.following === m.id) return false;
         this.set('member', m.id, 'following', target.id);

@@ -11,6 +11,8 @@ const MARKS = {
   busy: ['.###.', '#####', '#...#', '#####', '.###.'],
   /** Be right back: a cup with steam over it. */
   brb: ['.#.#.', '####.', '#####', '####.', '.##..'],
+  /** "Bin konzentriert": headphones, the band over the head and a cup on each ear. */
+  focus: ['.###.', '#...#', '#...#', '##.##', '##.##'],
   offline: ['.###.', '#...#', '#...#', '#...#', '.###.'],
   meeting: ['.....', '###.#', '#####', '###.#', '.....'],
   /** "Feierabend" (docs/architecture/08-presence-end-of-day.md): half a sun over the horizon. */

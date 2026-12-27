@@ -19,6 +19,8 @@
 .vo-mark--away { color: var(--vo-color-presence-away); }
 .vo-mark--busy { color: var(--vo-color-presence-dnd); }
 .vo-mark--brb { color: var(--vo-color-presence-away); }
+/* Focusing: the colour of do not disturb, as Teams shows Busy in red; the headphones tell it from do not disturb. */
+.vo-mark--focus { color: var(--vo-color-presence-dnd); }
 .vo-mark--offline { color: var(--vo-color-presence-offline); }
 .vo-mark--meeting { color: var(--vo-color-presence-meeting); }
 .vo-presence { display: inline-flex; align-items: center; gap: var(--vo-space-2xs); font: var(--vo-text-caption); color: var(--vo-color-text-muted); }

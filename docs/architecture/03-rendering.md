@@ -65,7 +65,7 @@ size of a tile:
 
 | Level | What is drawn |
 |-------|---------------|
-| `overview` | The whole office as one plan image, painted at exactly the size it is shown (`paintPlan`). People are pawns. Only some name tags are shown. |
+| `overview` | The whole office as one plan image, painted at exactly the size it is shown (`paintPlan`). Furniture comes from the detail sprites averaged down to the plan's tile (`render/pieces.ts`, `shrunk` in `world/sprite.ts`), so a piece keeps its colour and shape when you zoom out. People are pawns. Only some name tags are shown. |
 | `near` | The detailed world, with names for the people who matter right now |
 | `close` | Full detail: everyone's name tag, and names at empty desks |
 

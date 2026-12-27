@@ -4,7 +4,12 @@ import type { BusyRecord } from './busy.ts';
 
 export type Role = 'owner' | 'member' | 'guest';
 /** `brb`: "be right back", set by the member themselves (a key on the map) and ended by walking, a meeting or the key again. */
-export type Status = 'active' | 'away' | 'busy' | 'brb' | 'offline';
+/**
+ * `focus`: "Bin konzentriert", between available and do not disturb, set by the member themselves. Moving does not end it; who
+ * walks up knocks first (groups.ts `focusAsks`), the office's own sounds are quiet, and Teams shows Busy. Ends by hand or after
+ * the time chosen with it (`FOCUS_MINUTES`).
+ */
+export type Status = 'active' | 'away' | 'busy' | 'brb' | 'focus' | 'offline';
 
 export interface Outfit { body: number; hair: number; hairColor: number; top: number; bottom: number; hat?: number; glasses?: number; beard?: number; topStyle?: number; bottomStyle?: number; shoes?: number }
 export const DEFAULT_OUTFIT: Outfit = { body: 0, hair: 0, hairColor: 0, top: 0, bottom: 0, hat: 0, glasses: 0, beard: 0, topStyle: 0, bottomStyle: 0, shoes: 0 };

@@ -25,7 +25,7 @@ export const teamsNoteOf = (m: { teamsNote?: string; teams?: string }): { key: M
   return key ? { key } : { raw: m.teams || m.teamsNote || '' };
 };
 
-export type Notice = { key: 'toast.saveFailed' } | { key: 'book.done'; room: string; areaId: number; start: number; end: number; subject: string } | { key: 'toast.booking.declined'; room: string; areaId: number | null; /** What the declined booking was about, to carry over to another room. */ subject: string; /** When the declined booking was, where it was booked in the office by the person who is told: another room can be asked for the same time. Null for one made in Outlook, and from an office that does not say. */ slot: { start: number; end: number } | null } | { key: 'manage.error.generic'; code: string } | { raw: string };
+export type Notice = { key: 'toast.saveFailed' } | { key: 'toast.focusOver' } | { key: 'book.done'; room: string; areaId: number; start: number; end: number; subject: string } | { key: 'toast.booking.declined'; room: string; areaId: number | null; /** What the declined booking was about, to carry over to another room. */ subject: string; /** When the declined booking was, where it was booked in the office by the person who is told: another room can be asked for the same time. Null for one made in Outlook, and from an office that does not say. */ slot: { start: number; end: number } | null } | { key: 'manage.error.generic'; code: string } | { raw: string };
 
 /**
  * A notice of the office, by its `code`. A code the page does not know gets the general sentence
@@ -34,6 +34,7 @@ export type Notice = { key: 'toast.saveFailed' } | { key: 'book.done'; room: str
  */
 export function noticeOf(e: { text?: unknown; code?: unknown; params?: Record<string, unknown> }): Notice {
   if (e.code === 'not_saved') return { key: 'toast.saveFailed' };
+  if (e.code === 'focus_over') return { key: 'toast.focusOver' };
   // A room mailbox declined a booking of this person: the room is named, and the page can lead there.
   if (e.code === 'booking_declined' && typeof e.params?.room === 'string' && e.params.room) {
     const { start, end, madeHere } = e.params;

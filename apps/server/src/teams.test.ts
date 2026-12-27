@@ -237,6 +237,11 @@ const setBrb = (c: TestClient, brb: boolean) => {
   c.ws.send(encode({ type: 'act', tx, name: 'presence.setBrb', args: { brb } }));
 };
 
+const setFocus = (c: TestClient, focus: boolean) => {
+  const tx = c.mirror.act('presence.setFocus', { focus });
+  c.ws.send(encode({ type: 'act', tx, name: 'presence.setFocus', args: { focus } }));
+};
+
 describe('Microsoft Teams', () => {
   const ADA = { oid: 'oid-a', name: 'Ada', preferred_username: 'ada@example.test' };
   const BEN = { oid: 'oid-b', name: 'Ben', preferred_username: 'ben@example.test' };
@@ -348,6 +353,25 @@ describe('Microsoft Teams', () => {
     // A step: back, here and in Teams.
     await ada.result(ada.step(0));
     expect(ada.me.status).toBe('active');
+    await until(() => cleared() === clear0 + 1, 4000);
+    presence.set('oid-a', { availability: 'Available', activity: 'Available' });
+    await ada.result(ada.step(3));
+    expect([ada.me.x, ada.me.y]).toEqual(HALL.at(0, 0));
+  });
+
+  it('shows "Bin konzentriert" as Busy in Teams, keeps it through the echo, and takes it back when ended; walking does not end it', async () => {
+    const preferred = () => written('oid-a', '/setUserPreferredPresence').length, cleared = () => written('oid-a', '/clearUserPreferredPresence').length;
+    const [set0, clear0] = [preferred(), cleared()];
+    setFocus(ada, true);
+    await until(() => preferred() === set0 + 1, 4000);
+    expect(written('oid-a', '/setUserPreferredPresence').at(-1)!.body).toEqual({ availability: 'Busy', activity: 'Busy', expirationDuration: 'PT1H' });
+    // Teams echoes Busy: that is not do not disturb here.
+    presence.set('oid-a', { availability: 'Busy', activity: 'Busy' });
+    await polled();
+    expect(server.runtime.member(ada.memberId)!.status).toBe('focus');
+    await ada.result(ada.step(0));
+    expect(ada.me.status).toBe('focus');
+    setFocus(ada, false);
     await until(() => cleared() === clear0 + 1, 4000);
     presence.set('oid-a', { availability: 'Available', activity: 'Available' });
     await ada.result(ada.step(3));

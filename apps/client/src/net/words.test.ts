@@ -35,6 +35,7 @@ describe('what the office sends as a code, and the sentence for it', () => {
     // Rooms have no limit any more: the code of a full room is one the page has no sentence for.
     expect(noticeOf({ text: 'whatever', code: 'room_full', params: { room: 'North Star' } })).toEqual({ key: 'manage.error.generic', code: 'room_full' });
     expect(noticeOf({ text: 'whatever', code: 'not_saved' })).toEqual({ key: 'toast.saveFailed' });
+    expect(noticeOf({ text: 'Focus time is over.', code: 'focus_over' })).toEqual({ key: 'toast.focusOver' });
     // A code the page has no sentence for: the general one, with the code.
     expect(noticeOf({ text: 'The office closes at six', code: 'closing_time' })).toEqual({ key: 'manage.error.generic', code: 'closing_time' });
     // No code at all (an office from before): shown as it came. English wording is not recognised.

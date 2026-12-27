@@ -176,3 +176,46 @@ export function scaled(src: HTMLCanvasElement, k: number): HTMLCanvasElement {
   out.putImageData(to, 0, 0);
   return out.canvas;
 }
+
+const shrinks = new WeakMap<HTMLCanvasElement, Map<number, HTMLCanvasElement>>();
+/**
+ * A copy of a sprite at `k` times its size, for the overview. Smaller: every pixel is the average of
+ * what of the sprite it covers, weighted by how much of it, so the colours stay the sprite's own and
+ * nothing thin falls out. Larger: the nearest pixel, as the detail level scales. Kept per size.
+ */
+export function shrunk(src: HTMLCanvasElement, k: number): HTMLCanvasElement {
+  const key = Math.round(k * 4096);
+  let sizes = shrinks.get(src);
+  const kept = sizes?.get(key);
+  if (kept) return kept;
+  const w = src.width, h = src.height, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+  const from = src.getContext('2d')!.getImageData(0, 0, w, h).data, out = canvasOf(W, H), to = out.createImageData(W, H);
+  // How much of each column (row) of the sprite falls into each column (row) of the copy.
+  const spans = (n: number, m: number): { from: number; to: number; wt: number[] }[] => Array.from({ length: m }, (_, i) => {
+    const a = i * n / m, b = (i + 1) * n / m, lo = Math.floor(a), hi = Math.min(n, Math.ceil(b)), wt: number[] = [];
+    for (let j = lo; j < hi; j++) wt.push(Math.min(b, j + 1) - Math.max(a, j));
+    return { from: lo, to: hi, wt };
+  });
+  if (k >= 1) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const a = (Math.min(h - 1, Math.floor(y * h / H)) * w + Math.min(w - 1, Math.floor(x * w / W))) * 4, b = (y * W + x) * 4;
+      to.data[b] = from[a]; to.data[b + 1] = from[a + 1]; to.data[b + 2] = from[a + 2]; to.data[b + 3] = from[a + 3];
+    }
+  } else {
+    const xs = spans(w, W), ys = spans(h, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const sx = xs[x], sy = ys[y];
+      let r = 0, g = 0, bl = 0, al = 0, area = 0;
+      for (let j = sy.from; j < sy.to; j++) for (let i = sx.from; i < sx.to; i++) {
+        const wt = sy.wt[j - sy.from] * sx.wt[i - sx.from], a = (j * w + i) * 4, al1 = from[a + 3] * wt;
+        r += from[a] * al1; g += from[a + 1] * al1; bl += from[a + 2] * al1; al += al1; area += wt;
+      }
+      const b = (y * W + x) * 4;
+      if (al > 0) { to.data[b] = Math.round(r / al); to.data[b + 1] = Math.round(g / al); to.data[b + 2] = Math.round(bl / al); to.data[b + 3] = Math.round(al / area); }
+    }
+  }
+  out.putImageData(to, 0, 0);
+  if (!sizes) { sizes = new Map(); shrinks.set(src, sizes); }
+  sizes.set(key, out.canvas);
+  return out.canvas;
+}

@@ -237,27 +237,34 @@ describe('the Enter key of the map', () => {
 });
 
 describe('the lower part of the dock', () => {
-  const rest: DockFacts = { inGroup: false, mayLock: true, seated: false, onSeat: false, freeDesk: false, ownDeskHere: false, hasDesk: false };
-  it('holds four controls at rest: the person, do not disturb, one thing about the place, more', () => {
-    expect(dockControls({ ...rest, hasDesk: true })).toEqual({ bar: ['ich', 'busy', 'place', 'more'], place: 'toDesk', more: [] });
-    expect(dockControls({ ...rest, onSeat: true, hasDesk: true })).toEqual({ bar: ['ich', 'busy', 'place', 'more'], place: 'sit', more: ['toDesk'] });
-    expect(dockControls({ ...rest, seated: true, onSeat: true }).place).toBe('stand');
+  const rest: DockFacts = { inGroup: false, mayLock: true, freeDesk: false, ownDeskHere: false, hasDesk: false };
+  it('holds at rest: the person, how they are (be right back, focusing, do not disturb), Feierabend, one thing about the place, more', () => {
+    expect(dockControls({ ...rest, hasDesk: true, feierabend: true })).toEqual({ bar: ['ich', 'brb', 'focus', 'busy', 'feierabend', 'place', 'more'], place: 'toDesk', more: [] });
     expect(dockControls({ ...rest, freeDesk: true, hasDesk: true })).toMatchObject({ place: 'take', more: ['toDesk'] });
+    // A guest does not leave for the day; who may not set a status of their own has do not disturb alone.
+    expect(dockControls({ ...rest, hasDesk: true }).bar).toEqual(['ich', 'brb', 'focus', 'busy', 'place', 'more']);
+    expect(dockControls({ ...rest, presence: false }).bar).toEqual(['ich', 'busy', 'more']);
   });
-  it('holds three where nothing about the place applies, and never puts giving a desk up on the bar', () => {
-    expect(dockControls(rest).bar).toEqual(['ich', 'busy', 'more']);
-    expect(dockControls({ ...rest, ownDeskHere: true, hasDesk: true })).toEqual({ bar: ['ich', 'busy', 'place', 'more'], place: 'toDesk', more: ['release'] });
+  it('puts the desk under "more" where the map area is narrow (the Teams side pane), and keeps how one is on the bar', () => {
+    expect(dockControls({ ...rest, hasDesk: true, feierabend: true, narrow: true })).toEqual({ bar: ['ich', 'brb', 'focus', 'busy', 'feierabend', 'more'], place: null, more: ['toDesk'] });
+  });
+  it('offers the way back while out for the day, and little else', () => {
+    expect(dockControls({ ...rest, hasDesk: true, feierabend: true, out: true })).toEqual({ bar: ['ich', 'feierabend', 'more'], place: null, more: ['toDesk'] });
+  });
+  it('holds no place control where nothing about the place applies, and never puts giving a desk up on the bar', () => {
+    expect(dockControls(rest).bar).toEqual(['ich', 'brb', 'focus', 'busy', 'more']);
+    expect(dockControls({ ...rest, ownDeskHere: true, hasDesk: true })).toEqual({ bar: ['ich', 'brb', 'focus', 'busy', 'place', 'more'], place: 'toDesk', more: ['release'] });
   });
   it('holds six in a conversation, and the hand only there', () => {
-    const talk = dockControls({ ...rest, inGroup: true, onSeat: true, hasDesk: true });
+    const talk = dockControls({ ...rest, inGroup: true, hasDesk: true });
     expect(talk.bar).toEqual(['ich', 'hand', 'busy', 'lock', 'leave', 'more']);
-    expect(talk).toMatchObject({ place: null, more: ['sit', 'toDesk'] });
+    expect(talk).toMatchObject({ place: null, more: ['toDesk'] });
     expect(dockControls(rest).bar).not.toContain('hand');
     // Who may not lock has five.
     expect(dockControls({ ...rest, inGroup: true, mayLock: false }).bar).toEqual(['ich', 'hand', 'busy', 'leave', 'more']);
   });
   it('lists everything about seats and desks that applies', () => {
-    expect(placeActions({ ...rest, seated: true, onSeat: true, freeDesk: true, hasDesk: true, ownDeskHere: false })).toEqual(['stand', 'take', 'toDesk']);
+    expect(placeActions({ ...rest, freeDesk: true, hasDesk: true, ownDeskHere: false })).toEqual(['take', 'toDesk']);
   });
 });
 

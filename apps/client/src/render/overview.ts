@@ -1,15 +1,18 @@
 /**
- * The overview: the office as a plan, drawn by code at exactly the size it is shown, not the detail
- * level made small (docs/architecture/03-rendering.md). Here is what the plan is made of
- * (`planModel`), how it is painted (`paintPlan`), and what each level of detail shows (`LOD_LOOK`).
- * Nothing here touches the stage: the painter takes any canvas-like thing, so it runs in a test.
+ * The overview: the office as a plan, drawn by code at exactly the size it is shown
+ * (docs/architecture/03-rendering.md). Its furniture alone is the detail level made small: the very
+ * sprites, averaged down to the tile of the plan, so a piece never changes colour or shape when you
+ * zoom out. Here is what the plan is made of (`planModel`), how it is painted (`paintPlan`), and what
+ * each level of detail shows (`LOD_LOOK`). Nothing here touches the stage: the painter takes any
+ * canvas-like thing, so it runs in a test.
  */
-import { CATALOGUE, type CompiledFloor, type Layout, type Outfit } from '@vo/shared';
+import { CATALOGUE, TILE, type CompiledFloor, type Layout, type Outfit } from '@vo/shared';
 import { LOD_CLOSE_PX, LOD_NEAR_PX, type Lod, type WorldThemeName } from './contract.ts';
 import type { DeskLight } from '../model/world.ts';
 import { BOTTOM_TONES, DAY, EVENING_FLOOR, EVENING_WALL, HAIR_TONES, MARK, PLAN_GROUND, PLAN_INK, SKIN_TONES, TOP_TONES, eveningOfPeople, inkOf, mix, table, type Key } from './palette.ts';
-import { FABRICS, SLOTS, chairFabric, planOf, styleOf, type Fabric, type Material, type WallLook } from './world/index.ts';
-import { canvasOf, ellipse, hash, p as px, scaled } from './world/sprite.ts';
+import { pieceImage, pieceLight, piecesOf, type Piece } from './pieces.ts';
+import { SLOTS, lampOn, planOf, stickyNoteImage, styleOf, type Material, type WallLook } from './world/index.ts';
+import { canvasOf, ellipse, hash, p as px, scaled, shrunk } from './world/sprite.ts';
 
 // ---- levels of detail -----------------------------------------------------------------------------
 
@@ -57,11 +60,11 @@ export interface PlanZone {
 export interface PlanWall { x: number; y: number; len: number; outer: boolean }
 export interface PlanDesk {
   id: number; x: number; y: number; w: number; h: number; floor: Key;
-  /** The tile of its chair, and what the chair is covered with. */
-  seat?: { x: number; y: number }; fabric?: Fabric;
+  /** The tile of its chair. */
+  seat?: { x: number; y: number };
 }
-/** A piece of furniture, by the id of its drawing in the catalogue. */
-export interface PlanThing { v: string; x: number; y: number; w: number; h: number; fabric: Fabric; seed: number; flat?: boolean }
+/** A piece of furniture as the detail level draws it (pieces.ts), with its footprint in tiles. */
+export interface PlanPiece extends Piece { w: number; h: number; flat?: boolean }
 /** A doorway: tiles `from` to `to` (exclusive) on a line between tiles. `room`: the room it leads into, 0 for none. */
 export interface PlanDoor { horizontal: boolean; line: number; from: number; to: number; room: number; brass?: boolean }
 export interface PlanModel {
@@ -71,7 +74,8 @@ export interface PlanModel {
   wallsH: PlanWall[]; wallsV: PlanWall[];
   desks: PlanDesk[];
   tables: { x: number; y: number; w: number; h: number }[];
-  things?: PlanThing[];
+  /** The furniture, every image of it from the back to the front: drawn from the same images as the detail level. */
+  pieces?: PlanPiece[];
   doors?: PlanDoor[];
   /** Per tile outside the building: 1 for the paving around it, 2 for the garden. Without: nothing but water. */
   land?: Uint8Array;
@@ -112,8 +116,7 @@ export function planModel(layout: Layout, floor: CompiledFloor): PlanModel {
     }
   }
 
-  const fabricAt = (x: number, y: number): Fabric => chairFabric(layout, Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y)));
-  const desks: PlanDesk[] = [], taken = new Set<number>();
+  const desks: PlanDesk[] = [];
   for (const a of layout.areas) {
     if (a.kind !== 'desk') continue;
     const within = (o: { x: number; y: number }): boolean => o.x >= a.x && o.x < a.x + a.w && o.y >= a.y && o.y < a.y + a.h;
@@ -122,18 +125,12 @@ export function planModel(layout: Layout, floor: CompiledFloor): PlanModel {
     const under = plan.style[Math.min(H - 1, a.y) * W + Math.min(W - 1, a.x)]?.base ?? 'fo2';
     if (!top || !v) { desks.push({ id: a.id, x: a.x, y: a.y, w: a.w, h: 1, floor: under }); continue; }
     const chair = floor.objects.find(o => SEATS.test(o.v) && within(o));
-    taken.add(top.id); if (chair) taken.add(chair.id);
-    desks.push({ id: a.id, x: top.x, y: top.y, w: v.w, h: v.h, floor: under, seat: chair ? { x: chair.x, y: chair.y } : undefined, fabric: fabricAt(chair?.x ?? top.x, chair?.y ?? top.y) });
+    desks.push({ id: a.id, x: top.x, y: top.y, w: v.w, h: v.h, floor: under, seat: chair ? { x: chair.x, y: chair.y } : undefined });
   }
   const tables = floor.objects.filter(o => CATALOGUE[o.v]?.category === 'Tables').map(o => ({ x: o.x, y: o.y, w: CATALOGUE[o.v].w, h: CATALOGUE[o.v].h }));
-  const things: PlanThing[] = [];
-  for (const o of floor.objects) {
-    const v = CATALOGUE[o.v];
-    if (!v || taken.has(o.id) || v.category === 'Tables') continue;
-    things.push({ v: o.v, x: o.x, y: o.y, w: v.w, h: v.h, fabric: fabricAt(o.x, o.y), seed: o.id, flat: v.flat });
-  }
-  // What lies on the floor first, then from the back to the front.
-  things.sort((m, n) => (m.flat ? 0 : 1) - (n.flat ? 0 : 1) || (m.y + m.h) - (n.y + n.h) || m.x - n.x);
+  // In the order the stage stands them in: by depth, and in the order of the floor where two are as deep.
+  const pieces: PlanPiece[] = piecesOf(layout, floor).map((pc, i) => ({ pc, i })).sort((m, n) => m.pc.z - n.pc.z || m.i - n.i)
+    .map(({ pc }) => { const v = CATALOGUE[pc.v]; return { ...pc, w: v.w, h: v.h, ...(v.flat ? { flat: true } : {}) }; });
 
   const roomOf = new Map<object, { id: number; real: boolean }>();
   for (const a of layout.areas) if (a.kind === 'room') for (const g of plan.gapsOf.get(a.id) ?? []) if (!roomOf.has(g)) roomOf.set(g, { id: a.id, real: a.real === true });
@@ -144,7 +141,7 @@ export function planModel(layout: Layout, floor: CompiledFloor): PlanModel {
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (const a of grounds) { x0 = Math.min(x0, a.x); y0 = Math.min(y0, a.y); x1 = Math.max(x1, a.x + a.w); y1 = Math.max(y1, a.y + a.h); }
   const hull = x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: W, h: H };
-  return { w: W, h: H, zones, wallsH, wallsV, desks, tables, things, doors, land, hull };
+  return { w: W, h: H, zones, wallsH, wallsV, desks, tables, pieces, doors, land, hull };
 }
 
 // ---- painting it ------------------------------------------------------------------------------------
@@ -152,6 +149,8 @@ export function planModel(layout: Layout, floor: CompiledFloor): PlanModel {
 /** What of a 2D canvas the painter uses. */
 export interface PlanCanvas {
   fillStyle: string | CanvasGradient | CanvasPattern; globalAlpha: number; fillRect(x: number, y: number, w: number, h: number): void; clearRect(x: number, y: number, w: number, h: number): void;
+  /** The furniture: images of the detail level, already at the size of the plan. */
+  drawImage(image: HTMLCanvasElement, x: number, y: number): void;
 }
 export type PickerLook = 'free' | 'taken';
 /** What the small lamp beside a room's door says. */
@@ -171,6 +170,8 @@ export interface PlanState {
   pad?: PlanPad;
   /** The desks whose owner left for the day ("Feierabend", docs/architecture/08-presence-end-of-day.md): a sticky note on their screen. */
   notes?: ReadonlySet<number>;
+  /** The office pet is out: the dog and the cat of the plan are not drawn, as in the detail level. */
+  petOut?: boolean;
 }
 /** How far the plan reaches beyond the map where nothing else is asked for: room for the outer walls. */
 export const PLAN_PAD = 1;
@@ -189,14 +190,14 @@ export function planGround(theme: WorldThemeName): string {
 /** How high the face of a north wall is drawn, in device px: 7 units of 24 (10 on the outer wall), and never so low that its colour is lost. */
 export const planFace = (T: number, outer: boolean): number => Math.max((outer ? 10 : 7) * T / 24, outer ? 7 : 5.5);
 
-const PLAN_LINE_QUIET = '#8a8a8a', PLAN_LINE_DESK = '#9a9a9a', PLAN_FILL_LIT = '#1c1c1c', PLAN_FILL_QUIET = '#161616';
+const PLAN_LINE_QUIET = '#8a8a8a';
 
 /**
  * Paints the plan. `T` is the tile in device px (a whole number), `u` the device px of one CSS px
  * (whole, at least 1). The drawing is authored on a grid of 24 units a tile and is a model of the
  * building, not a diagram: floors by material in quiet tones, the north wall of every room in its
- * colour, furniture as small shapes. The desks of the people who are here are the lightest, warmest
- * things on it; they are painted last.
+ * colour. The furniture is the detail level's own images at the size of the plan, so that it looks
+ * the same at every zoom; the desks of the people who are here are painted last, over the veil.
  */
 export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, theme: WorldThemeName, s: PlanState): void {
   const plan = theme === 'plan', eve = theme === 'evening';
@@ -217,12 +218,6 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
     const a = Math.round(ox + tx * T + ux * U), b = Math.round(oy + ty * T + uy * U);
     put(a, b, Math.max(1, Math.round(ox + tx * T + (ux + uw) * U) - a), Math.max(1, Math.round(oy + ty * T + (uy + uh) * U) - b), col, alpha);
   };
-  /** A box in units with an edge all round that is never lost: at least one px on every side. */
-  const boxed = (tx: number, ty: number, ux: number, uy: number, uw: number, uh: number, edge: string, fill: string): void => {
-    const a = Math.round(ox + tx * T + ux * U), b = Math.round(oy + ty * T + uy * U), e = Math.max(1, Math.round(U));
-    const w = Math.max(3 * e, Math.round(ox + tx * T + (ux + uw) * U) - a), h = Math.max(3 * e, Math.round(oy + ty * T + (uy + uh) * U) - b);
-    put(a, b, w, h, edge); put(a + e, b + e, w - 2 * e, h - 2 * e, fill);
-  };
   /** A frame of fixed thickness, in px from the corner of the plan. */
   const frame = (x: number, y: number, w: number, h: number, t: number, col: string): void => { put(ox + x, oy + y, w, t, col); put(ox + x, oy + y + h - t, w, t, col); put(ox + x, oy + y, t, h, col); put(ox + x + w - t, oy + y, t, h, col); };
   // The Evening of floors and of walls is authored: floors clearly darker, walls well above them.
@@ -238,7 +233,6 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
   const landAt = (x: number, y: number): number => (m.land && x >= 0 && y >= 0 && x < m.w && y < m.h ? m.land[y * m.w + x] : 0);
   const grounds = m.zones.filter(z => (z.kind ?? 'ground') === 'ground');
   const lightOf = (d: PlanDesk): DeskLight => s.lights.get(d.id) ?? 'quiet';
-  const isOn = (d: PlanDesk): boolean => { const l = lightOf(d); return l === 'lit' || l === 'standby'; };
 
   const hatch = (z: PlanZone, col: string): void => {
     const x = z.x * T, y = z.y * T, w = z.w * T, h = z.h * T;
@@ -256,26 +250,21 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
   c.clearRect(0, 0, size.w, size.h);
   put(0, 0, size.w, size.h, planGround(theme));
 
-  // ---- the plan theme: lines only ----
+  // The furniture, in every world: the images of the detail level, at the size of the plan.
+  // Zooming out never changes what a piece looks like: its colours and its shape are those of its sprite.
+  const k = T / TILE;
+  const piece = (pc: PlanPiece): void => {
+    const light = pieceLight(pc, s.lights), look = pieceImage(pc, light, theme), x = X(pc.x), y = Math.round(oy + (pc.top + look.dy) * k);
+    c.drawImage(shrunk(look.image, k), x, y);
+    // The sticky note of "Feierabend" on the screen of the desk, as the detail level lays it there.
+    if (pc.kind === 'desk' && pc.layer === 'base' && pc.desk !== undefined && s.notes?.has(pc.desk)) c.drawImage(shrunk(stickyNoteImage(pc.v, theme, pc.kit), k), x, y);
+  };
+  /** The pieces at a desk whose light is on are drawn last, above the veil of the unlit building. */
+  const lit = (pc: PlanPiece): boolean => pc.desk !== undefined && lampOn(pieceLight(pc, s.lights));
+  const shown = (m.pieces ?? []).filter(pc => !(s.petOut && (pc.v === 'dog' || pc.v === 'cat')));
+  // ---- the plan theme: lines, and the furniture as the detail level draws it ----
   if (plan) {
-    for (const t of m.tables) { const x = t.x * T + 2 * u, y = t.y * T + 2 * u; frame(x, y, t.w * T - 4 * u, t.h * T - 4 * u, u, PLAN_LINE_QUIET); }
-    const desk = (d: PlanDesk): void => {
-      const on = isOn(d), here = lightOf(d) === 'lit', t = on ? 2 * u : u, line = on ? PLAN_INK : PLAN_LINE_DESK;
-      const a = d.x * T + u, b = d.y * T + Math.round(4 * U), w = d.w * T - 2 * u, h = Math.max(4 * u, T - Math.round(4 * U));
-      put(ox + a, oy + b, w, h, line); put(ox + a + t, oy + b + t, w - 2 * t, h - 2 * t, on ? PLAN_FILL_LIT : PLAN_FILL_QUIET);
-      if (d.seat) {
-        const cw = Math.max(3 * u, Math.round(8 * U)), ch = Math.max(2 * u, Math.round(6 * U)), cx = Math.round((d.seat.x + 0.5) * T - cw / 2), cy = d.seat.y * T + (on ? Math.round(4 * U) : 0);
-        put(ox + cx, oy + cy, cw, ch, line); if (!on) put(ox + cx + u, oy + cy, cw - 2 * u, ch - u, PLAN_GROUND);
-      }
-      if (on) {
-        const sw = Math.max(6 * u, Math.round(26 * U)), sh = Math.max(3 * u, Math.round(9 * U)), sx = Math.round((d.x + d.w / 2) * T - sw / 2), sy = b + ((h - sh) >> 1);
-        put(ox + sx, oy + sy, sw, sh, PLAN_INK);
-        if (!here) { put(ox + sx + u, oy + sy + u, sw - 2 * u, sh - 2 * u, PLAN_FILL_LIT); put(ox + sx + (sw >> 1) - u, oy + sy + (sh >> 1) - u, 2 * u, 2 * u, PLAN_INK); }
-      }
-      // The sticky note of "Feierabend": a small filled square on the quiet desk, in line only.
-      if (!on && s.notes?.has(d.id)) { const n = Math.max(3 * u, Math.round(7 * U)); put(ox + Math.round((d.x + d.w / 2) * T) + 2 * u, oy + b + ((h - n) >> 1), n, n, PLAN_LINE_DESK); }
-    };
-    for (const d of m.desks) if (!isOn(d)) desk(d);
+    for (const pc of shown) if (!lit(pc)) piece(pc);
     if (s.picker) for (const z of grounds) {
       const look = z.room ? s.picker.get(z.id) : undefined;
       if (look === 'free') frame(z.x * T + 2 * u, z.y * T + 2 * u, z.w * T - 4 * u, z.h * T - 4 * u, 2 * u, PLAN_INK);
@@ -284,7 +273,7 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
     for (const wl of m.wallsH) put(ox + wl.x * T - u, oy + wl.y * T - u, wl.len * T + 2 * u, 2 * u, PLAN_INK);
     for (const wl of m.wallsV) put(ox + wl.x * T - u, oy + wl.y * T - u, 2 * u, wl.len * T + 2 * u, PLAN_INK);
     if (s.veil > 0) veil(PLAN_GROUND, Math.min(1, s.veil) * 0.6);
-    for (const d of m.desks) if (isOn(d)) desk(d);
+    for (const pc of shown) if (lit(pc)) piece(pc);
     return;
   }
 
@@ -405,7 +394,7 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
   };
   if (s.veil <= 0) {
     pools();
-    if (eve) for (const o of m.things ?? []) if (o.v === 'lamp-floor' || o.v === 'street-lamp') { pool(o.x, o.y, 1, 1, 1.2, 1.2, 0.08, D.y4); pool(o.x, o.y, 1, 1, 0.6, 0.6, 0.1, D.y4); }
+    if (eve) for (const o of m.pieces ?? []) if (o.v === 'lamp-floor' || o.v === 'street-lamp') { pool(o.x, o.y, 1, 1, 1.2, 1.2, 0.08, D.y4); pool(o.x, o.y, 1, 1, 0.6, 0.6, 0.1, D.y4); }
   }
 
   // ---- walls across: the cap, then the face in the room's colour (the room's flag) ----
@@ -459,161 +448,8 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
     }
   }
 
-  // ---- furniture: small authored shapes ----
-  const fab = (f: Fabric, quiet = false): [string, string, string] => { const t = quiet ? Q : P, k = FABRICS[f]; return [t[k[0]], t[k[1]], t[k[2]]]; };
-  const chair = (x: number, y: number, dir: string, f: Fabric, quiet: boolean, dy = 0): void => {
-    const [dk, col, lt] = fab(f, quiet), g = (ux: number, uy: number, uw: number, uh: number, cc: string, al = 1): void => B(x, y, ux, uy + dy, uw, uh, cc, al);
-    g(7, 9, 13, 12, D.n0, quiet ? shade * 0.6 : shade); g(6, 6, 12, 12, dk); g(7, 7, 10, 10, col); if (fine) g(7, 7, 10, 1, lt);
-    if (dir === 'down') { g(5, 3, 14, 4, dk); g(6, 4, 12, 2, col); } else if (dir === 'up') { g(5, 17, 14, 4, dk); g(6, 18, 12, 2, col); } else if (dir === 'right') { g(3, 5, 4, 14, dk); g(4, 6, 2, 12, col); } else { g(17, 5, 4, 14, dk); g(18, 6, 2, 12, col); }
-  };
-  const tableTop = (t: { x: number; y: number; w: number; h: number }): void => {
-    const W = t.w * 24, H = t.h * 24, f = (ux: number, uy: number, uw: number, uh: number, col: string, al = 1): void => B(t.x, t.y, ux, uy, uw, uh, col, al);
-    if (t.w === 1 && t.h === 1) { f(7, 8, 14, 12, D.n0, shade); f(5, 5, 14, 12, P.n4); f(6, 6, 12, 10, P.n8); f(9, 9, 3, 3, P.n5); return; }
-    f(4, 5, W - 4, H - 4, D.n0, shade); f(1, 2, W - 2, H - 5, P.w1); f(2, 3, W - 4, H - 10, P.w4); f(2, H - 7, W - 4, 3, P.w3);
-    if (fine) { f(2, 3, W - 4, 1, P.w5); f(5, 6, W - 10, 1, P.w5); }
-    if (t.w >= 2 && t.h >= 2) { f(W / 2 - 3, H / 2 - 4, 6, 4, P.n2); if (fine) f(W / 2 - 1, H / 2 - 3, 2, 2, D.v3); }
-    if (t.w >= 4) { f(W / 2 + 12, H / 2 - 6, 7, 5, P.n7); f(W / 2 - 20, H / 2 - 5, 4, 4, P.g3); }
-  };
-  const greens = (x: number, y: number, kind: 'plant' | 'bush' | 'fig' | 'snake' | 'flowers' | 'fir', seed: number): void => {
-    const f = (ux: number, uy: number, uw: number, uh: number, col: string, al = 1): void => B(x, y, ux, uy, uw, uh, col, al);
-    f(9, 17, 10, 5, D.n0, shade);
-    if (kind === 'snake') { f(6, 13, 12, 8, P.k2); f(7, 14, 10, 6, P.k3); [5, 9, 13, 16].forEach((i, n) => { f(i, 3 + (n % 2) * 3, 3, 11 - (n % 2) * 3, n % 2 ? P.p2 : P.p3); }); return; }
-    if (kind === 'fir') { f(10, 17, 4, 4, P.w2); f(4, 12, 16, 6, P.p1); f(6, 7, 12, 6, P.p1); f(9, 2, 6, 6, P.p1); f(7, 8, 8, 3, P.p2); f(6, 13, 3, 2, D.y4); f(14, 9, 2, 2, D.c2); f(11, 4, 2, 2, D.y4); return; }
-    if (kind !== 'bush') { f(8, 14, 8, 8, kind === 'fig' ? P.n5 : P.k1); f(9, 14, 6, 7, kind === 'fig' ? P.n7 : P.k3); }
-    const t = kind === 'fig' ? -3 : kind === 'bush' ? 3 : 0;
-    f(5, 3 + t, 14, 12, P.p1); f(3, 6 + t, 18, 7, P.p1); f(6, 4 + t, 12, 10, P.p2); f(4, 7 + t, 16, 5, P.p2); f(7, 4 + t, 6, 5, P.p3); f(14, 8 + t, 4, 3, P.p3);
-    if (fine) f(8, 5 + t, 2, 2, P.p4);
-    if (kind === 'flowers') { f(6, 5, 3, 3, P.r2); f(13, 4, 3, 3, P.y3); f(10, 9, 3, 3, P.c3); }
-    else if (kind === 'bush' && seed % 3 === 0) f(12, 8, 2, 2, P.r3);
-  };
-  const thing = (o: PlanThing): void => {
-    const x = o.x, y = o.y, W = o.w * 24, H = o.h * 24, v = o.v;
-    const f = (ux: number, uy: number, uw: number, uh: number, col: string, al = 1): void => B(x, y, ux, uy, uw, uh, col, al);
-    const [dk, col, lt] = fab(o.fabric);
-    const box = (top: string, front: string, edge: string): void => { f(3, 5, W - 2, H - 6, D.n0, shade); f(1, 2, W - 2, H - 5, edge); f(2, 3, W - 4, H - 14, top); f(2, H - 11, W - 4, 7, front); };
-    const m4 = SEATS.exec(v);
-    if (m4) { chair(x, y, v.slice(m4[0].length), o.fabric, false); return; }
-    switch (v) {
-      case 'stool': f(7, 8, 10, 10, P.w1); f(8, 9, 8, 8, P.w4); break;
-      case 'beanbag': f(6, 9, 15, 12, D.n0, shade); f(4, 6, 16, 14, dk); f(5, 7, 14, 12, col); f(7, 8, 7, 5, lt); break;
-      case 'armchair': case 'couch': case 'bench': case 'park-bench': {
-        const wood = v === 'bench' || v === 'park-bench', a = wood ? P.w1 : dk, b = wood ? P.w3 : col, l = wood ? P.w4 : lt;
-        f(3, 6, W - 2, 17, D.n0, shade); f(1, 2, W - 2, 19, a); f(2, 3, W - 4, 6, b); f(2, 3, W - 4, 1, l); f(4, 9, W - 8, 10, l); f(4, 17, W - 8, 2, b);
-        if (fine) for (let i = 1; i < o.w; i++) f(i * 24 - 1, 9, 1, 10, a);
-        f(1, 7, 3, 14, b); f(W - 4, 7, 3, 14, b);
-        break;
-      }
-      case 'plant': greens(x, y, o.seed % 4 === 0 ? 'snake' : 'plant', o.seed); break;
-      case 'plant-tall': greens(x, y, 'fig', o.seed); break;
-      case 'cactus': greens(x, y, 'snake', o.seed); break;
-      case 'flowers': greens(x, y, 'flowers', o.seed); break;
-      case 'bush': greens(x, y, 'bush', o.seed); break;
-      case 'fir-tree': greens(x, y, 'fir', o.seed); break;
-      case 'planter': f(3, 10, W - 2, 12, D.n0, shade); f(1, 8, W - 2, 13, P.n4); f(2, 9, W - 4, 11, P.n6); for (let i = 0; i * 12 + 12 < W; i++) { f(3 + i * 12, 3, 9, 9, i % 2 ? P.p2 : P.p1); f(5 + i * 12, 4, 5, 5, P.p3); } break;
-      case 'coffee': case 'counter': case 'sink': case 'snack-table':
-        f(3, 5, W - 2, 18, D.n0, shade); f(1, 2, W - 2, 19, P.w1); f(2, 3, W - 4, 10, P.w4); f(2, 3, W - 4, 1, P.w5); f(2, 13, W - 4, 7, P.n8);
-        if (fine) for (let i = 14; i < W - 4; i += 14) f(i, 13, 1, 7, P.n6);
-        if (v === 'coffee') { f(6, 0, 12, 11, P.n1); f(7, 1, 10, 9, P.n3); f(14, 2, 2, 2, D.y3); f(26, 5, 4, 4, P.n8); f(32, 5, 4, 4, P.c3); f(38, 5, 4, 4, P.g3); }
-        else if (v === 'counter') { f(8, 3, 18, 9, P.n3); f(9, 4, 12, 7, P.n1); f(23, 5, 2, 2, D.y3); f(32, 5, 5, 5, P.n7); }
-        else if (v === 'sink') { f(9, 4, 22, 8, P.n4); f(10, 5, 20, 6, P.n7); f(19, 2, 2, 4, P.n3); }
-        else { f(6, 5, 6, 5, P.c2); f(15, 5, 6, 5, P.y3); f(24, 5, 6, 5, P.p3); f(33, 5, 6, 5, P.r2); }
-        break;
-      case 'fridge': case 'vending':
-        f(5, 4, 18, 19, D.n0, shade); f(3, 1, 18, 20, P.n4); f(4, 2, 16, 18, v === 'vending' ? P.c2 : P.n7); f(4, 9, 16, 1, P.n5); f(17, 4, 1, 4, P.n5);
-        if (v === 'vending') { f(6, 4, 9, 10, P.n1); f(7, 5, 3, 3, D.y4); f(11, 5, 3, 3, P.g3); f(7, 9, 3, 3, P.p4); } else f(6, 4, 2, 2, P.c2);
-        break;
-      case 'water-cooler': f(8, 16, 10, 6, D.n0, shade); f(7, 9, 10, 12, P.n4); f(8, 10, 8, 10, P.n7); f(8, 2, 8, 8, P.g1); f(9, 3, 6, 6, P.g3); break;
-      case 'bins': for (let i = 0; i < 3; i++) { f(3 + i * 15, 8, 12, 13, P.n3); f(4 + i * 15, 9, 10, 4, [P.p3, P.g2, P.y3][i]); } break;
-      case 'shelf': {
-        f(3, 4, W - 2, 19, D.n0, shade); f(1, 1, W - 2, 20, P.w1); f(2, 2, W - 4, 18, P.w2);
-        const books: Key[] = ['n6', 'k3', 'w5', 'p2', 'g1', 'c2'];
-        for (let r = 0; r < 2; r++) { let i = 4; while (i < W - 7) { const h = hash(x * 7 + i, o.seed + r), bw = 2 + h % 2; if (h % 5) f(i, 4 + r * 8 + (h >>> 3) % 2, bw, 6 - (h >>> 3) % 2, P[books[(h >>> 5) % 6]]); i += bw + 1; } f(2, 10 + r * 8, W - 4, 1, P.w3); }
-        break;
-      }
-      case 'filing-cabinet': f(5, 5, 17, 17, D.n0, shade); f(3, 2, 18, 19, P.n3); f(4, 3, 16, 8, P.n5); f(4, 12, 16, 8, P.n5); f(10, 6, 4, 1, P.n2); f(10, 15, 4, 1, P.n2); break;
-      case 'locker': f(3, 4, W - 2, 19, D.n0, shade); f(1, 1, W - 2, 20, P.n3); for (let i = 0; i * 11.5 + 12 < W; i++) { f(2 + i * 11.5, 2, 10.5, 18, i % 2 ? P.g2 : P.g1); f(9 + i * 11.5, 9, 2, 3, P.n7); } break;
-      case 'sideboard': box(P.w4, P.w3, P.w1); f(2, 3, W - 4, 1, P.w5); f(W / 2 - 4, 5, 8, 4, P.n7); break;
-      case 'printer': f(6, 8, 16, 13, D.n0, shade); f(4, 5, 16, 14, P.n3); f(5, 6, 14, 6, P.n7); f(7, 13, 10, 3, P.n8); f(16, 8, 2, 2, D.p4); break;
-      case 'server-rack': f(6, 4, 16, 19, D.n0, shade); f(4, 1, 16, 20, P.n1); f(5, 2, 14, 18, P.n2); for (let i = 0; i < 4; i++) { f(7, 4 + i * 4, 2, 1, D.p4); f(11, 4 + i * 4, 2, 1, i % 2 ? D.y3 : D.p4); } break;
-      case 'coat-rack': f(10, 18, 6, 3, D.n0, shade); f(10, 4, 3, 16, P.w2); f(6, 4, 11, 3, P.w1); f(6, 7, 4, 7, P.g1); f(14, 7, 3, 6, P.c2); break;
-      case 'boxes': f(6, 10, 16, 12, D.n0, shade); f(4, 8, 16, 13, P.w3); f(5, 9, 14, 5, P.w5); f(11, 8, 2, 13, P.w2); break;
-      case 'whiteboard': case 'projector-screen': f(2, 1, W - 4, 11, P.n3); f(3, 2, W - 6, 9, P.n8); if (v === 'whiteboard') { f(6, 4, W / 3, 1, P.c2); f(6, 7, W / 2, 1, P.g1); } break;
-      case 'flipchart': f(7, 18, 10, 3, D.n0, shade); f(6, 1, 12, 15, P.n3); f(7, 2, 10, 13, P.n8); f(9, 5, 6, 1, P.c2); f(9, 8, 4, 1, P.n3); f(8, 16, 1, 5, P.n3); f(15, 16, 1, 5, P.n3); break;
-      case 'tv': f(4, 13, W - 8, 8, P.w1); f(5, 14, W - 10, 6, P.w3); f(3, 1, W - 6, 10, P.n1); f(4, 2, W - 8, 8, P.n3); f(W / 2 - 5, 11, 10, 2, P.n2); break;
-      case 'podium': f(8, 9, 12, 13, D.n0, shade); f(6, 6, 12, 14, P.w1); f(7, 7, 10, 6, P.w4); f(7, 13, 10, 6, P.w2); break;
-      case 'speaker': f(8, 2, 8, 12, P.n1); f(10, 4, 4, 3, P.n3); f(10, 9, 4, 4, P.n3); break;
-      case 'lamp-floor': case 'street-lamp': f(9, 18, 8, 4, D.n0, shade); f(11, 10, 2, 10, v === 'street-lamp' ? P.n2 : P.y2); f(8, 19, 8, 2, v === 'street-lamp' ? P.n2 : P.y1); f(7, 2, 10, 9, v === 'street-lamp' ? P.n2 : P.y1); f(8, 3, 8, 7, eve || s.veil <= 0 ? D.y5 : P.s2); f(8, 8, 8, 2, D.y4); break;
-      case 'globe': f(10, 18, 6, 3, D.n0, shade); f(11, 15, 3, 5, P.w2); f(7, 4, 11, 11, P.g1); f(8, 5, 9, 9, P.g2); f(9, 6, 4, 4, P.p3); f(13, 10, 3, 3, P.p3); break;
-      case 'cat': f(8, 13, 10, 6, P.n2); f(15, 10, 5, 5, P.n2); f(6, 11, 2, 5, P.n2); f(16, 9, 1, 1, P.n2); f(19, 9, 1, 1, P.n2); if (fine) f(17, 12, 1, 1, D.y4); break;
-      case 'dog': f(6, 12, 13, 7, P.w3); f(16, 8, 6, 6, P.w3); f(15, 8, 2, 4, P.w1); f(5, 10, 2, 3, P.w3); if (fine) f(20, 10, 1, 1, P.n1); break;
-      case 'guitar': f(11, 2, 3, 12, P.w2); f(8, 11, 9, 9, P.w1); f(9, 12, 7, 7, P.w4); f(11, 14, 3, 3, P.w1); break;
-      case 'arcade': f(6, 5, 16, 18, D.n0, shade); f(4, 2, 16, 19, P.v1); f(6, 4, 12, 7, P.n1); f(7, 5, 10, 5, eve ? D.g2 : P.g2); f(7, 14, 3, 2, P.c2); f(13, 14, 2, 2, P.y3); break;
-      case 'dartboard': f(7, 1, 10, 10, P.n1); f(9, 3, 6, 6, P.k3); f(11, 5, 2, 2, D.y4); break;
-      case 'foosball': f(5, 9, W - 6, H - 12, D.n0, shade); f(3, 6, W - 6, H - 14, P.w2); f(5, 8, W - 10, H - 18, P.p3); for (let i = 0; i < 4; i++) { f(1, 11 + i * 7, W - 2, 1, P.n6); f(9 + i * 8, 10 + i * 7, 3, 3, i % 2 ? P.c2 : P.g1); } break;
-      case 'pingpong': f(5, 9, W - 6, H - 12, D.n0, shade); f(3, 6, W - 6, H - 14, P.n2); f(4, 7, W - 8, H - 16, P.g1); f(4, H / 2 - 1, W - 8, 1, P.g3); f(W / 2 - 1, 4, 2, H - 10, P.n8); break;
-      case 'piano': box(P.n2, P.n8, P.n1); break;
-      case 'aquarium': f(3, 6, W - 2, 16, D.n0, shade); f(1, 3, W - 2, 17, P.n2); f(2, 4, W - 4, 12, eve ? D.g2 : P.g2); f(3, 5, W - 6, 2, P.g3); f(10, 9, 4, 2, D.c2); f(28, 11, 3, 2, D.y3); f(2, 16, W - 4, 3, P.w2); break;
-      case 'rug': case 'rug-long': f(1, 1, W - 2, H - 2, mix(tone('rugB'), P.n4, 0.25)); f(2, 2, W - 4, H - 4, tone('rugB')); if (fine) { f(5, 5, W - 10, 1, P.n5); f(5, H - 6, W - 10, 1, P.n5); } break;
-      case 'rug-round': { const base = tone('rugH'), e = mix(base, P.k4, 0.4), r = Math.min(o.w, o.h) / 2; disc(x + o.w / 2, y + o.h / 2, r, e); disc(x + o.w / 2, y + o.h / 2, r - 2.5 / 24, base); disc(x + o.w / 2, y + o.h / 2, r - 0.45, e); disc(x + o.w / 2, y + o.h / 2, r - 0.45 - 2.5 / 24, base); break; }
-      case 'standing-desk': f(3, 8, W - 2, 15, D.n0, shade * 0.6); f(1, 5, W - 2, 15, Q.n3); f(2, 6, W - 4, 10, mix(Q.w5, Q.n6, 0.3)); f(2, 16, W - 4, 3, Q.n4); f(W / 2 - 9, 2, 18, 9, Q.n2); f(W / 2 - 8, 3, 16, 7, Q.n3); break;
-      case 'partition': f(0, 8, W, 6, P.n4); f(1, 9, W - 2, 3, P.n7); f(6, 9, 4, 3, D.y4); f(W - 14, 9, 4, 3, P.r3); break;
-      // Outdoors.
-      case 'tree': case 'cherry': case 'pine': {
-        const cx = x + o.w / 2, cy = y + o.h / 2, r = Math.min(o.w, o.h) / 2 - 0.08, pine = v === 'pine';
-        disc(cx + 0.18, cy + 0.22, r, D.n0, shade); disc(cx, cy, r, P.p1); disc(cx - 0.05, cy - 0.06, r * 0.78, pine ? mix(P.p1, P.p2, 0.5) : P.p2); disc(cx - 0.12, cy - 0.14, r * 0.48, pine ? P.p2 : P.p3);
-        if (v === 'cherry') { disc(cx, cy, r * 0.86, P.r2); disc(cx - 0.1, cy - 0.12, r * 0.5, P.r3); } else if (!pine) { disc(cx - 0.2, cy - 0.24, r * 0.2, P.p4); if (o.seed % 2) { f(W / 2 + 4, H / 2 - 2, 3, 3, P.r3); f(W / 2 - 9, H / 2 + 5, 3, 3, P.r3); } } else disc(cx, cy, r * 0.14, P.w2);
-        break;
-      }
-      case 'rock': f(6, 11, 15, 9, D.n0, shade); f(5, 9, 14, 9, P.n4); f(6, 8, 10, 8, P.n5); f(8, 9, 4, 2, P.n6); break;
-      case 'flowerbed': f(1, 6, W - 2, 14, P.w2); f(2, 7, W - 4, 12, P.p2); for (let i = 4; i < W - 6; i += 5) { const h = hash(o.seed, i); f(i, 8 + h % 8, 3, 3, [P.r2, D.y4, P.c3, P.n8][(h >>> 4) % 4]); } break;
-      case 'pond': case 'koi-pond': {
-        const rim = eve ? F.s1 : P.s1, wet = mix(planGround(theme), eve ? D.g1 : D.g3, eve ? 0.35 : 0.45);
-        f(10, 2, W - 20, H - 4, rim); f(4, 6, W - 8, H - 12, rim); f(1, 12, W - 2, H - 24, rim);
-        f(11, 4, W - 22, H - 8, wet); f(6, 8, W - 12, H - 16, wet); f(3, 13, W - 6, H - 26, wet);
-        f(W / 4, H / 3, 7, 4, P.p3); f(W / 4 + 2, H / 3 + 1, 3, 2, P.p4); f(W * 0.62, H * 0.6, 6, 4, P.p3); f(W / 2, H / 2 - 2, 5, 2, D.c2); f(W * 0.36, H * 0.66, 4, 2, D.c3);
-        break;
-      }
-      case 'fountain': { const cx = x + o.w / 2, cy = y + o.h / 2; disc(cx + 0.12, cy + 0.15, 0.92, D.n0, shade); disc(cx, cy, 0.92, eve ? F.s1 : P.s1); disc(cx, cy, 0.72, mix(planGround(theme), eve ? D.g1 : D.g3, 0.5)); disc(cx, cy, 0.22, P.n7); break; }
-      case 'picnic-table': f(14, 26, W - 24, H - 46, D.n0, shade); f(12, 8, W - 24, 8, P.w2); f(12, H - 16, W - 24, 8, P.w2); f(10, 22, W - 20, H - 44, P.w1); f(11, 23, W - 22, H - 47, P.w4); break;
-      case 'bike-rack': for (let i = 4; i < W - 4; i += 9) { f(i, 5, 2, 14, P.n3); } f(2, 18, W - 4, 2, P.n4); break;
-      case 'mailbox': f(9, 17, 8, 4, D.n0, shade); f(8, 6, 8, 12, P.y2); f(9, 7, 6, 4, P.y3); f(11, 17, 2, 4, P.n3); break;
-      case 'campfire': f(6, 7, 12, 12, P.n4); f(7, 8, 10, 10, P.n2); f(9, 10, 6, 6, D.c2); f(11, 11, 2, 3, D.y4); break;
-      case 'snowman': f(9, 17, 10, 4, D.n0, shade); f(7, 10, 10, 10, P.n8); f(9, 4, 6, 7, P.n8); f(11, 6, 1, 1, P.n1); f(13, 6, 1, 1, P.n1); f(12, 8, 3, 1, D.c2); break;
-      case 'gifts': f(5, 10, 9, 9, P.c2); f(8, 10, 2, 9, D.y4); f(13, 13, 8, 7, P.g1); f(16, 13, 2, 7, P.n8); break;
-      case 'pumpkin': f(7, 9, 11, 10, P.c2); f(9, 10, 3, 8, P.c3); f(11, 7, 2, 3, P.p2); break;
-      default: {
-        const cat = CATALOGUE[v]?.category;
-        if (cat === 'Storage') box(P.w4, P.w3, P.w1); else if (cat === 'Kitchen') box(P.n8, P.n6, P.n4); else if (cat === 'Leisure' || cat === 'Meeting') box(P.n5, P.n4, P.n2);
-      }
-    }
-  };
-  for (const o of m.things ?? []) if (o.flat) thing(o);
-  for (const t of m.tables) tableTop(t);
-  for (const o of m.things ?? []) if (!o.flat) thing(o);
-
-  // ---- desks: a quiet one is still a desk; a lit one is the brightest, warmest thing on the plan ----
-  const desk = (d: PlanDesk): void => {
-    const l = lightOf(d), on = l === 'lit' || l === 'standby', here = l === 'lit', x = d.x, y = d.y, W = d.w * 24, C = on ? D : Q, mx = W / 2;
-    const f = (ux: number, uy: number, uw: number, uh: number, col: string, al = 1): void => B(x, y, ux, uy, uw, uh, col, al);
-    if (d.seat) chair(d.seat.x, d.seat.y, 'up', d.fabric ?? 'n3', !on, on ? (here ? 2 : -2) : -9);
-    f(3, 8, W - 2, 17, D.n0, on ? shade : shade * 0.6);
-    if (on) boxed(x, y, 1, 5, W - 2, 17, ink, mix(D.w5, D.y5, 0.55)); else { f(1, 5, W - 2, 17, mix(Q.w1, Q.n5, 0.35)); f(2, 6, W - 4, 11, mix(Q.w4, Q.n6, 0.45)); }
-    f(2, 17, W - 4, 4, on ? D.w4 : mix(Q.w3, Q.n5, 0.35));
-    if (fine && on) f(2, 6, W - 4, 1, D.y5);
-    if (fine && W >= 60) { f(mx + 10, 12, 12, 3, C.n7); f(mx + 24, 12, 3, 3, C.n6); }
-    // The lamp: a warm pixel with its glow while someone is in, a dull dot otherwise.
-    if (on) { f(5, 7, 9, 9, D.y4); f(7, 9, 5, 5, D.y5); f(4, 9, 1, 5, D.y4); f(14, 9, 1, 5, D.y4); } else { f(7, 9, 5, 5, Q.y1); f(8, 10, 3, 3, Q.s2); }
-    // The screen: warm white while its owner sits in front of it, dark with a dot while they are elsewhere in the office, dark otherwise.
-    const sw = Math.min(30, W - 26), sx = mx - sw / 2;
-    if (on) {
-      boxed(x, y, sx, 0, sw, 15, ink, here ? D.e_screen : D.n4);
-      if (here) { if (fine) { f(sx + 4, 5, 12, 1, D.y4); f(sx + 4, 8, 18, 1, D.y4); f(sx + 4, 11, 9, 1, D.y4); } } else f(mx - 4, 6, 8, 4, D.y5);
-      f(mx - 3, 15, 6, 2, D.n2);
-    } else { f(sx + 2, 3, sw - 4, 11, Q.n3); f(sx + 3, 4, sw - 6, 9, mix(Q.n3, Q.n4, 0.5)); f(mx - 3, 14, 6, 2, Q.n3); }
-    // The sticky note of "Feierabend" on the dark screen, from the quiet palette like the rest of the desk.
-    if (!on && s.notes?.has(d.id)) { f(sx + sw - 10, 5, 6, 6, Q.y4); f(sx + sw - 5, 10, 1, 1, Q.y3); }
-  };
-  for (const d of m.desks) if (!isOn(d)) desk(d);
+  // ---- furniture ----
+  for (const pc of shown) if (!lit(pc)) piece(pc);
 
   // ---- walls down: caps ----
   for (const wl of m.wallsV) for (let y = wl.y; y < wl.y + wl.len; y++) {
@@ -633,7 +469,7 @@ export function paintPlan(c: PlanCanvas, m: PlanModel, T: number, u: number, the
   // ---- the building before its lights are on ----
   if (s.veil > 0) { veil(eve ? D.n0 : D.n1, Math.min(1, s.veil) * (eve ? 0.5 : 0.62)); pools(); }
 
-  for (const d of m.desks) if (isOn(d)) desk(d);
+  for (const pc of shown) if (lit(pc)) piece(pc);
 }
 
 // ---- the people on the plan ---------------------------------------------------------------------------

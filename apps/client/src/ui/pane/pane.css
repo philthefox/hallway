@@ -214,7 +214,16 @@
 /* ---- the palette ---- */
 .vo-palette { position: fixed; z-index: var(--vo-layer-modal); top: 12vh; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; width: min(var(--vo-palette-width), calc(100vw - 2 * var(--vo-gutter))); max-height: min(480px, 76vh); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); box-shadow: var(--vo-elevation-4); font: var(--vo-text-body); overflow: hidden; }
 .vo-palette-field { flex: none; display: flex; align-items: center; gap: var(--vo-space-xs); height: var(--vo-row-2); padding: 0 var(--vo-space-md); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); color: var(--vo-color-text-muted); }
-.vo-palette-input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); outline: none; }
+.vo-palette-input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); outline: none; caret-color: var(--vo-color-focus-ring); }
+.vo-palette-input::placeholder { color: var(--vo-color-text-muted); opacity: 1; }
+/* The field is borderless in the head of the card, so the line of the base must not land on it: it was cut off by the card, inside it, and left the magnifier out.
+   The focus is shown by the whole head row instead: its line at the bottom turns into the focus colour, two pixels, and the magnifier comes forward. */
+.vo-palette-input:focus, .vo-palette-input:focus-visible { outline: none; }
+.vo-palette-field:focus-within { border-bottom-color: var(--vo-color-focus-ring); box-shadow: inset 0 calc(-1 * var(--vo-border-width-hairline)) 0 var(--vo-color-focus-ring); color: var(--vo-color-text-default); }
+/* Forced colours drop the shadow: there the row gets a line of the system all round, inside the card. */
+@media (forced-colors: active) {
+  .vo-palette-field:focus-within { outline: var(--vo-border-width-focus) solid Highlight; outline-offset: calc(-1 * var(--vo-border-width-focus)); }
+}
 .vo-palette-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--vo-space-2xs); }
 .vo-palette-head { padding: var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-3xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
 .vo-palette-item { display: flex; align-items: center; gap: var(--vo-space-sm); min-height: var(--vo-row-1); padding: var(--vo-space-3xs) var(--vo-space-xs); border-radius: var(--vo-radius-control-sm); cursor: pointer; }

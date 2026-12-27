@@ -50,6 +50,7 @@ export const core: Record<keyof typeof en, Message> = {
   'status.away': 'Abwesend',
   'status.busy': 'Nicht stören',
   'status.brb': 'Bin gleich zurück',
+  'status.focus': 'Konzentriert',
   'status.offline': 'Offline',
   'status.teams.call': 'In einem Teams-Anruf',
   'status.teams.meeting': 'In einer Besprechung',

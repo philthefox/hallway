@@ -55,6 +55,7 @@ export const pane = {
   'card.notJoined': 'Has not been in Hallway yet. Their Teams status still shows here.',
   'people.notJoined': 'Not in Hallway yet',
   'card.brb': 'Will be right back.',
+  'card.focus': 'Is focusing right now. Walking up asks first whether a talk is fine.',
 
   // ---- calendar ------------------------------------------------------------------------------
   'cal.today': 'Today',

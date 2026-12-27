@@ -12,8 +12,8 @@ export function Shortcuts({ close }: { close: () => void }) {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = mac ? t('key.cmd') : t('key.ctrl');
   const groups: { title: string; rows: [string[], string][] }[] = [
-    { title: t('keys.group.walk'), rows: [[[t('key.arrows'), 'W', 'A', 'S', 'D'], t('keys.walk')], [[t('key.shift')], t('keys.run')], [['Z'], t('keys.desk')], [['X', 'E'], t('keys.sit')]] },
-    { title: t('keys.group.you'), rows: [[['B'], t('keys.busy')], [['G'], t('keys.brb')], [['F'], t('keys.feierabend')], [[t('key.esc')], t('keys.leave')], [[t('key.esc')], t('keys.toMap')]] },
+    { title: t('keys.group.walk'), rows: [[[t('key.arrows'), 'W', 'A', 'S', 'D'], t('keys.walk')], [[t('key.shift')], t('keys.run')], [['Z'], t('keys.desk')], [['X', 'E'], t('keys.wave')]] },
+    { title: t('keys.group.you'), rows: [[['B'], t('keys.busy')], [['G'], t('keys.brb')], [['C'], t('keys.focusMode')], [['F'], t('keys.feierabend')], [[t('key.esc')], t('keys.leave')], [[t('key.esc')], t('keys.toMap')]] },
     { title: t('keys.group.talk'), rows: [[[t('keys.enter.key')], t('keys.enter')], [['H'], t('keys.hand')]] },
     { title: t('keys.group.view'), rows: [[['+', '-'], t('keys.zoom')], [['0'], t('keys.zoomFit')]] },
     { title: t('keys.group.find'), rows: [[[mod, 'K'], t('keys.search')], [['/'], t('keys.search')], [['L'], t('keys.list')], [['?'], t('keys.help')]] },

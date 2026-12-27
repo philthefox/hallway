@@ -1,8 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compileFloor, type Layout } from '@vo/shared';
 import layoutJson from '../../../../maps/fixtures/test-office.layout.json';
 import { DAY } from './palette.ts';
-import { LOD_LOOK, OVERVIEW_SLACK, PLAN_PAD, lodAt, paintPlan, planFace, planGround, planModel, planSize, type PlanCanvas, type PlanModel, type PlanState } from './overview.ts';
+import { LOD_LOOK, OVERVIEW_SLACK, PLAN_PAD, lodAt, paintPlan, planFace, planGround, planModel, planSize, type PlanCanvas, type PlanModel, type PlanPiece, type PlanState } from './overview.ts';
+import { pieceImage, pieceLight } from './pieces.ts';
+import { deskImages } from './world/desks.ts';
+import { installSoftCanvas, pixelsOf } from './world/soft.ts';
+import { shrunk } from './world/sprite.ts';
+import { forgetSprites } from './world/themed.ts';
+
+// The furniture of the plan is the sprites of the detail level: they are painted on the canvas of soft.ts.
+let undo: () => void;
+beforeAll(() => { undo = installSoftCanvas(); });
+afterAll(() => { forgetSprites(); undo(); });
 
 describe('the level of detail', () => {
   it('is the overview below 24 px a tile, near below 64, close from there', () => {
@@ -24,18 +34,27 @@ describe('the level of detail', () => {
   });
 });
 
-/** A canvas that only writes down what is painted on it. */
-function recorder(): PlanCanvas & { rects: { x: number; y: number; w: number; h: number; fill: string; alpha: number }[] } {
-  const rects: { x: number; y: number; w: number; h: number; fill: string; alpha: number }[] = [];
-  const c = { fillStyle: '' as string | CanvasGradient | CanvasPattern, globalAlpha: 1, rects, fillRect(x: number, y: number, w: number, h: number) { rects.push({ x, y, w, h, fill: String(c.fillStyle), alpha: c.globalAlpha }); }, clearRect() { rects.length = 0; } };
+type Op = { x: number; y: number; w: number; h: number; fill: string; alpha: number; img?: HTMLCanvasElement };
+/** A canvas that only writes down what is painted on it. An image is written down with the fill `image`. */
+function recorder(): PlanCanvas & { rects: Op[] } {
+  const rects: Op[] = [];
+  const c = {
+    fillStyle: '' as string | CanvasGradient | CanvasPattern, globalAlpha: 1, rects,
+    fillRect(x: number, y: number, w: number, h: number) { rects.push({ x, y, w, h, fill: String(c.fillStyle), alpha: c.globalAlpha }); },
+    clearRect() { rects.length = 0; },
+    drawImage(img: HTMLCanvasElement, x: number, y: number) { rects.push({ x, y, w: img.width, h: img.height, fill: 'image', alpha: c.globalAlpha, img }); },
+  };
   return c;
 }
+/** A desk of the detail level in the plan of the tests: the desk area `desk`, the placed object `id`. */
+const deskPiece = (id: number, desk: number, x: number, y: number): PlanPiece => ({ id, v: 'desk', x, y, w: 3, h: 1, layer: 'base', kind: 'desk', desk, tucks: false, top: y * 32 - 28, z: (y + 1) * 32 - 6 });
 const model: PlanModel = {
   w: 20, h: 12,
   zones: [{ id: 1, x: 0, y: 0, w: 20, h: 12, floor: 'fo2', room: false, flag: null }, { id: 2, x: 12, y: 0, w: 8, h: 6, floor: 's3', room: true, flag: 'g1' }, { id: 3, x: 12, y: 6, w: 8, h: 6, floor: 's3', room: true, flag: 'p2' }],
   wallsH: [{ x: 0, y: 0, len: 20, outer: true }, { x: 12, y: 6, len: 8, outer: false }], wallsV: [{ x: 0, y: 0, len: 12, outer: true }, { x: 12, y: 0, len: 12, outer: false }],
   desks: [{ id: 10, x: 2, y: 2, w: 2, h: 1, floor: 'bay1' }, { id: 11, x: 6, y: 2, w: 2, h: 1, floor: 'bay1' }],
   tables: [{ x: 14, y: 2, w: 4, h: 2 }],
+  pieces: [deskPiece(100, 10, 2, 2), deskPiece(101, 11, 6, 2)],
 };
 const state = (over: Partial<PlanState> = {}): PlanState => ({ lights: new Map(), veil: 0, picker: null, ...over });
 const paint = (theme: 'day' | 'evening' | 'plan', s: PlanState, T = 12, u = 1) => { const c = recorder(); paintPlan(c, model, T, u, theme, s); return c.rects; };
@@ -54,17 +73,18 @@ describe('the plan of the overview', () => {
       }
     }
   });
-  it('paints the desk of someone who is here last and in another colour than a desk nobody is at', () => {
+  it('paints the desk of someone who is here last, as the detail level draws a lit desk, and a desk nobody is at as a quiet one', () => {
     const rects = paint('day', state({ lights: new Map([[10, 'lit']]) }));
-    const last = rects[rects.length - 1];
-    expect(inside(last, 2, 2, 2, 1)).toBe(true);
-    const quiet = rects.filter(r => inside(r, 6, 2, 2, 1)).map(r => r.fill);
-    expect(quiet).not.toContain(last.fill);
+    const last = rects[rects.length - 1], k = 12 / 32;
+    expect(last.img).toBe(shrunk(deskImages('desk', 100, 'lit', 'day').back, k));
+    expect(inside(last, 2, 1, 3, 3)).toBe(true);
+    expect(rects.find(r => r.img && inside(r, 6, 1, 3, 3))!.img).toBe(shrunk(deskImages('desk', 101, 'quiet', 'day').back, k));
   });
   it('changes exactly the lit desk when someone comes', () => {
     const off = paint('evening', state()), on = paint('evening', state({ lights: new Map([[11, 'lit']]) }));
-    expect(on.length).toBeGreaterThan(off.length);
-    expect(on.some(r => inside(r, 6, 2, 2, 1) && !off.some(o => o.x === r.x && o.y === r.y && o.fill === r.fill && o.w === r.w))).toBe(true);
+    const at = (rects: Op[], tx: number) => rects.find(r => r.img && inside(r, tx, 1, 3, 3))!.img;
+    expect(at(on, 6)).not.toBe(at(off, 6));
+    expect(at(on, 2)).toBe(at(off, 2));
   });
   it('lays the veil of the unlit building over its floor only, under the lit desks', () => {
     const lit = paint('evening', state({ lights: new Map([[10, 'lit']]) })), dark = paint('evening', state({ lights: new Map([[10, 'lit']]), veil: 1 }));
@@ -89,6 +109,7 @@ describe('the plan of the overview', () => {
   });
   it('in the plan theme uses only black, white and greys', () => {
     for (const r of paint('plan', state({ lights: new Map([[10, 'lit'], [11, 'standby']]), picker: new Map([[2, 'free'], [3, 'taken']]) }))) {
+      if (r.img) { const d = pixelsOf(r.img).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && !(d[i] === d[i + 1] && d[i + 1] === d[i + 2])) expect.fail(`a coloured px in a piece of furniture: ${d[i]},${d[i + 1]},${d[i + 2]}`); continue; }
       const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(r.fill);
       expect(m, r.fill).not.toBeNull();
       expect(m![1] === m![2] && m![2] === m![3], r.fill).toBe(true);
@@ -109,7 +130,7 @@ describe('the plan of the real office', () => {
   it('draws nothing of the building outside it: what lies outdoors is land, with the things that stand on it', () => {
     const land = real.land!;
     for (const z of real.zones) for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) expect(land[y * real.w + x]).toBe(0);
-    const outdoors = real.things!.filter(o => land[o.y * real.w + o.x] !== 0).map(o => o.v);
+    const outdoors = real.pieces!.filter(o => land[o.y * real.w + o.x] !== 0).map(o => o.v);
     expect(outdoors).toContain('tree'); expect(outdoors).toContain('koi-pond');
     expect(outdoors).not.toContain('chair-up');
   });
@@ -123,7 +144,7 @@ describe('the plan of the real office', () => {
   });
   it('gives every desk its chair, and no chair twice', () => {
     for (const d of real.desks) expect(d.seat, String(d.id)).toBeTruthy();
-    for (const d of real.desks) expect(real.things!.some(o => o.x === d.seat!.x && o.y === d.seat!.y)).toBe(false);
+    for (const d of real.desks) expect(real.pieces!.filter(o => o.layer === 'base' && o.x === d.seat!.x && o.y === d.seat!.y), String(d.id)).toHaveLength(1);
   });
   it('paints on whole px in every world and size, with water all around', () => {
     for (const theme of ['day', 'evening', 'plan'] as const) for (const [T, u] of [[6, 1], [13, 1], [17, 1], [26, 2], [48, 2]]) {
@@ -137,18 +158,18 @@ describe('the plan of the real office', () => {
       }
     }
   });
-  it('makes the screen of someone who is here the lightest thing on the plan, with an edge of ink all round', () => {
-    const T = 13, rects = draw('day', state({ lights: new Map([[owner.id, 'lit']]) }), T);
-    const screens = rects.filter(r => r.fill === DAY.e_screen);
-    expect(screens).toHaveLength(1);
-    const sc = screens[0], frame = rects[rects.indexOf(sc) - 1];
-    expect(sc.w).toBeGreaterThanOrEqual(12); expect(sc.h).toBeGreaterThanOrEqual(5);
-    expect(frame).toMatchObject({ x: sc.x - 1, y: sc.y - 1, w: sc.w + 2, h: sc.h + 2, fill: DAY.n1 });
-    expect(draw('day', state()).some(r => r.fill === DAY.e_screen)).toBe(false);
-    // Standby: the lamp is on, the screen is not white.
-    const standby = draw('day', state({ lights: new Map([[owner.id, 'standby']]) }));
-    expect(standby.some(r => r.fill === DAY.e_screen)).toBe(false);
-    expect(standby.length).toBeGreaterThan(draw('day', state()).length);
+  it('draws every piece of furniture with the image the detail level shows for it in its light, at the size of the plan, the lit desk last', () => {
+    for (const theme of ['day', 'evening', 'plan'] as const) {
+      const T = 13, lights = new Map([[owner.id, 'lit' as const]]), drawn = draw(theme, state({ lights }), T).filter(r => r.img);
+      expect(drawn).toHaveLength(real.pieces!.length);
+      const order = [...real.pieces!.filter(pc => pc.desk !== owner.id), ...real.pieces!.filter(pc => pc.desk === owner.id)];
+      order.forEach((pc, i) => { if (drawn[i].img !== shrunk(pieceImage(pc, pieceLight(pc, lights), theme).image, T / 32)) expect.fail(`${pc.v} ${pc.id} in ${theme}`); });
+    }
+  });
+  it('leaves out the dog and the cat while the office pet is out, as the detail level does', () => {
+    const pets = real.pieces!.filter(pc => pc.v === 'dog' || pc.v === 'cat').length;
+    expect(pets).toBeGreaterThan(0);
+    expect(draw('day', state()).filter(r => r.img).length - draw('day', state({ petOut: true })).filter(r => r.img).length).toBe(pets);
   });
   it('lays warm light on the floor around a lit desk: three steps, stronger in the Evening', () => {
     const pools = (theme: 'day' | 'evening') => { const on = draw(theme, state({ lights: new Map([[owner.id, 'lit']]) })), off = draw(theme, state()); return on.filter(r => r.alpha < 1 && (r.fill === DAY.y5 || r.fill === DAY.y4) && !off.some(o => o.x === r.x && o.y === r.y && o.w === r.w && o.fill === r.fill)); };

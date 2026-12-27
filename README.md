@@ -19,6 +19,8 @@ nightly), or run the demo on your own machine in one command (see [Demo mode](#d
 - **A shared floor plan** with desks, team areas, meeting rooms, a kitchen and a garden, drawn with
   Hallway's own pixel art (no third-party sprites).
 - **Conversations by walking**: stand next to someone and talk, lock a conversation, knock on a room.
+- **Statuses on the bar**: be right back, focusing (whoever walks up asks first), do not disturb and
+  end of day, each one key away. Stop on a chair and your figure sits down.
 - **Microsoft Teams integration** (optional): sign-in with Microsoft Entra ID, Teams meetings for
   rooms and groups, Teams presence in both directions, room booking against Exchange room mailboxes,
   activity notifications, and Hallway as a tab inside Teams.

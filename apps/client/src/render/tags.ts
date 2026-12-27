@@ -75,6 +75,8 @@ export const MARKS = {
   dnd: ['.###.', '#####', '#...#', '#####', '.###.'],
   /** Be right back: a cup with steam over it, in the colour of away. */
   brb: ['.#.#.', '####.', '#####', '####.', '.##..'],
+  /** "Bin konzentriert": headphones, in the colour of do not disturb. */
+  focus: ['.###.', '#...#', '#...#', '##.##', '##.##'],
   offline: ['.###.', '#...#', '#...#', '#...#', '.###.'],
   camera: ['.....', '###.#', '#####', '###.#', '.....'],
   hand: ['#.#.#', '#.#.#', '#####', '.###.', '.###.'],
@@ -195,7 +197,7 @@ function mark(c: Ctx, name: MarkName, x: number, y: number, col: string): void {
   MARKS[name].forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '#') c.fillRect(x + i * 2, y + j * 2, 2, 2); });
 }
 const markColour = (name: MarkName, tok: MapTokens, plain: string): string =>
-  name === 'available' ? tok.available.css : name === 'away' || name === 'brb' ? tok.away.css : name === 'dnd' ? tok.dnd.css : name === 'offline' ? tok.offline.css : name === 'camera' ? tok.inMeeting.css : plain;
+  name === 'available' ? tok.available.css : name === 'away' || name === 'brb' ? tok.away.css : name === 'dnd' || name === 'focus' ? tok.dnd.css : name === 'offline' ? tok.offline.css : name === 'camera' ? tok.inMeeting.css : plain;
 
 /**
  * Draws a tag with its upper left corner at `x`, `y` of the canvas, `scale` device px to the CSS

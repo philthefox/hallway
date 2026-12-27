@@ -153,7 +153,8 @@ describe('the demo', () => {
     expect(bots.every(b => b?.online)).toBe(true);
     expect(new Set(bots.map(b => b!.deskId)).size).toBe(DEMO.bots);
     // The first look shows a little of everything: focus time, a meeting (as Teams would say it), right back, out for the day.
-    expect(bots.some(b => b!.status === 'busy' && b!.statusText === 'Focus time')).toBe(true);
+    // Focus time is "Bin konzentriert": the status of its own, which asks whoever walks up first.
+    expect(bots.some(b => b!.status === 'focus')).toBe(true);
     expect(bots.some(b => b!.teamsNote === 'meeting')).toBe(true);
     expect(bots.some(b => b!.status === 'brb')).toBe(true);
     const busy = (c.mirror as any).confirmed.tables.get('busy')?.get('main');

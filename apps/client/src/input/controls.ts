@@ -177,8 +177,8 @@ export class Controls {
         this.goal = null;
         const me = office.me;
         const now = performance.now();
-        if (me && me.dir !== dir && this.held.length === 1) {
-          // A short tap turns without stepping. Holding on starts to walk.
+        if (me && me.dir !== dir && this.held.length === 1 && !me.seated) {
+          // A short tap turns without stepping. Holding on starts to walk. Sitting, a key stands up and steps at once: sitting faces the chair's way.
           office.act('move.face', { dir });
           this.nextStepAt = Math.max(this.nextStepAt, now + TURN_TAP_MS);
         } else {
@@ -196,6 +196,7 @@ export class Controls {
       case 'feierabend': toggleFeierabend(); return;
       case 'busy': this.shortcut('busy'); return;
       case 'brb': this.shortcut('brb'); return;
+      case 'focus': this.shortcut('focus'); return;
       case 'hand': this.shortcut('hand'); return;
       case 'toDesk': this.toDesk(); return;
       case 'interact': this.interact(); return;
@@ -237,6 +238,8 @@ export class Controls {
     if (name === 'busy') office.act('presence.setBusy', { busy: me.status !== 'busy' });
     // Be right back, or back again: the one switches the other off (shared/actions.ts).
     else if (name === 'brb') office.act('presence.setBrb', { brb: me.status !== 'brb' });
+    // Focusing, until ended (the Ich menu also offers it for a while), or not any more.
+    else if (name === 'focus') office.act('presence.setFocus', { focus: me.status !== 'focus', minutes: null });
     // A hand is raised in a conversation and nowhere else. One that is still up outside (the conversation ended) can be taken down.
     else if (name === 'hand') { if (office.myGroup() || me.handRaised) office.act('social.raiseHand', { raised: !me.handRaised }); }
   }
@@ -248,14 +251,12 @@ export class Controls {
     btn.classList.remove('is-nudged'); void btn.offsetWidth; btn.classList.add('is-nudged');
   }
 
-  /** Sits down on a seat, stands up again, or waves at the person in front. At the entrance door: "Feierabend machen?". */
+  /** Waves at the person in front. At the entrance door: "Feierabend machen?". Sitting needs no key: a figure that stops on a chair sits down (the office decides it). */
   interact(): void {
     const me = office.me, floor = office.floor;
     if (!me || !floor) return;
     if (ui().out === 'hand') { this.nudgeBack(); return; }
     if (!ui().out && me.role !== 'guest' && standsAtDoor()) { ui().set({ doorAsk: true }); return; }
-    if (me.seated) { office.act('move.sit', { seated: false }); return; }
-    if (floor.seats.has(me.y * floor.width + me.x)) { office.act('move.sit', { seated: true }); return; }
     const fx = me.x + DX[me.dir], fy = me.y + DY[me.dir];
     const other = office.mirror.members().find(m => m.online && m.id !== me.id && m.x === fx && m.y === fy);
     if (other) office.act('social.wave', { memberId: other.id });

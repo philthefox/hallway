@@ -276,29 +276,33 @@ export function enterPresses(q: { primary: boolean; since: number; now: number }
 
 // ---- the lower part of the dock ------------------------------------------------------------------
 
-export type DockControl = 'ich' | 'hand' | 'busy' | 'place' | 'lock' | 'leave' | 'more';
-export type PlaceAction = 'stand' | 'sit' | 'take' | 'toDesk' | 'release';
+export type DockControl = 'ich' | 'hand' | 'brb' | 'focus' | 'busy' | 'feierabend' | 'place' | 'lock' | 'leave' | 'more';
+export type PlaceAction = 'take' | 'toDesk' | 'release';
 
 export interface DockFacts {
   /** The person is part of a conversation. */
   inGroup: boolean;
   /** They may lock it. */
   mayLock: boolean;
-  seated: boolean;
-  /** They stand on a seat. */
-  onSeat: boolean;
   /** They stand at a free desk and may take it. */
   freeDesk: boolean;
   /** They stand at their own desk. */
   ownDeskHere: boolean;
   /** They have a desk. */
   hasDesk: boolean;
+  /** They may set their own status ("be right back", focusing). Left out: they may. */
+  presence?: boolean;
+  /** They may leave for the day ("Feierabend"): members and owners, not guests. Left out: they may not. */
+  feierabend?: boolean;
+  /** They are out for the day by hand: the bar offers the way back. */
+  out?: boolean;
+  /** The map area is too narrow for every control on the bar (the Teams side pane): the desk goes under "more". */
+  narrow?: boolean;
 }
 
-/** Everything about seats and desks that applies right now, most pressing first. */
+/** Everything about desks that applies right now, most pressing first. Sitting and standing up are no buttons: a figure that stops on a chair sits, a step stands it up. */
 export function placeActions(f: DockFacts): PlaceAction[] {
   const all: PlaceAction[] = [];
-  if (f.seated) all.push('stand'); else if (f.onSeat) all.push('sit');
   if (f.freeDesk) all.push('take');
   if (f.hasDesk) all.push('toDesk');
   if (f.ownDeskHere) all.push('release');
@@ -306,17 +310,23 @@ export function placeActions(f: DockFacts): PlaceAction[] {
 }
 
 /**
- * What the lower part of the dock holds: four controls at rest (the person, "do not disturb", one
- * thing about seats and desks, more), six in a conversation (the person, raise hand, "do not
- * disturb", lock, leave, more). What got no place is in the menu of "more". Giving a desk up is
- * never the one thing on the bar: it is too easily pressed there.
+ * What the lower part of the dock holds. At rest: the person, how they are ("be right back", focusing, "do not disturb"),
+ * "Feierabend", one thing about desks, more; where the map area is narrow the desk goes under "more". In a conversation: the
+ * person, raise hand, "do not disturb", lock, leave, more (the rest of how one is stays in the Ich menu). Out for the day: the
+ * person, the way back, more. What got no place is in the menu of "more". Giving a desk up is never the one thing on the bar:
+ * it is too easily pressed there.
  */
 export function dockControls(f: DockFacts): { bar: DockControl[]; place: PlaceAction | null; more: PlaceAction[] } {
   const all = placeActions(f);
+  if (f.out) return { bar: ['ich', 'feierabend', 'more'], place: null, more: all };
   if (f.inGroup) return { bar: ['ich', 'hand', 'busy', ...(f.mayLock ? ['lock' as const] : []), 'leave', 'more'], place: null, more: all };
-  const place = all.find(a => a !== 'release') ?? null;
-  return { bar: ['ich', 'busy', ...(place ? ['place' as const] : []), 'more'], place, more: all.filter(a => a !== place) };
+  const place = f.narrow ? null : all.find(a => a !== 'release') ?? null;
+  const status: DockControl[] = f.presence === false ? ['busy'] : ['brb', 'focus', 'busy'];
+  return { bar: ['ich', ...status, ...(f.feierabend ? ['feierabend' as const] : []), ...(place ? ['place' as const] : []), 'more'], place, more: all.filter(a => a !== place) };
 }
+
+/** Under this width of the map area (CSS px) the bar shows no desk control of its own: the Teams side pane is about 320 px wide. */
+export const DOCK_NARROW_PX = 480;
 
 /**
  * What the dock reports as its height to the map, in px: its own, or what the Ich menu covers

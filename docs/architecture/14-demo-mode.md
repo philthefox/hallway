@@ -155,7 +155,7 @@ colleague who is done with an activity picks the next one, weighted by its perso
 
 | Persona | Usual activities |
 |---------|------------------|
-| `focused` | focus time at the desk (busy, "Focus time"), desk, coffee, meeting, be right back |
+| `focused` | focus time at the desk ("Bin konzentriert"), desk, coffee, meeting, be right back |
 | `social` | coffee, games, wandering, desk, meeting |
 | `meetings` | meetings, desk, coffee, be right back |
 | `parttime` | desk, ending the day, coffee, be right back, focus |
@@ -163,7 +163,7 @@ colleague who is done with an activity picks the next one, weighted by its perso
 | Activity | What happens | Lasts |
 |----------|--------------|-------|
 | `desk` | Walks to its desk and sits | 60–180 s |
-| `focus` | At the desk, busy, status text "Focus time" | 90–240 s |
+| `focus` | At the desk, focusing ("Bin konzentriert"): a visitor who walks up asks first and is not let in | 90–240 s |
 | `meeting` | Walks into a meeting room (colleagues starting a meeting in the same 5 minutes pick the same room), Teams-like presence "In a meeting" is set inside the runtime, status text "In a meeting" | 120–300 s |
 | `coffee` | Walks to the kitchen, "Getting a coffee" | 40–90 s |
 | `games` | Walks to the games area | 60–150 s |

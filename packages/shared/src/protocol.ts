@@ -15,6 +15,10 @@ export type AckError = 'rate' | 'unknown' | 'args' | 'denied' | 'failed';
 export type ServerEvent =
   | { kind: 'wave'; from: string }
   | { kind: 'knock'; from: string }
+  /** Somebody walked up to the receiver, who is focused ("Bin konzentriert"): a quiet request to talk, to let them in (`social.admit`) or not. */
+  | { kind: 'ask'; from: string }
+  /** The receiver walked up to someone focused: they were asked, and talk once let in. */
+  | { kind: 'asked'; to: string }
   /**
    * Something the member should be told. `code` says what, `params` carries what belongs into the
    * sentence: the page makes the sentence. Codes: `not_saved`. (`room_full` is no longer sent:
@@ -60,7 +64,8 @@ export type ServerEvent =
  * `booking_adopted`: a booking the member was told had failed (`booking_failed`) was made by Microsoft after all, and the office took
  * it up. Sent to its organiser only, and never for a booking that was answered as made. `params`: `room`, `areaId`, `start`, `end`, `subject`.
  */
-export type NoticeCode = 'room_full' | 'not_saved' | 'booking_declined' | 'booking_adopted';
+/** `focus_over`: the time chosen with "Bin konzentriert" is up. */
+export type NoticeCode = 'room_full' | 'not_saved' | 'booking_declined' | 'booking_adopted' | 'focus_over';
 
 export type ClientMessage =
   /** `visible`: whether the page is in front of the person right now, see the message `visible`. Left out counts as true. */

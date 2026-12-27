@@ -346,6 +346,8 @@ export class Teams {
     this.timers.push(setInterval(() => this.renew('call'), 4 * 60000));
     // "Be right back" runs out after an hour in Teams (so that it does not outlive the office), and is renewed while it still holds here.
     this.timers.push(setInterval(() => this.renew('brb'), 30 * 60000));
+    // "Bin konzentriert" the same way: an hour of Busy in Teams at a time, renewed while it holds here.
+    this.timers.push(setInterval(() => this.renew('focus'), 30 * 60000));
     this.timers.push(setInterval(() => { try { this.expireGroupMeetings(); } catch (err) { this.note('teams.error', { detail: withoutLinks(String((err as Error)?.message ?? err)).slice(0, 200) }); } this.updateAllVisitors(); }, 15000));
     // Prepared links are listened to as well: someone may sit in one the office was not told was opened.
     this.events?.start(new Map([...this.storedRoomLinks()].map(([roomId, url]) => [`room:${roomId}`, url])));
@@ -981,13 +983,16 @@ export class Teams {
     this.runtime.blankTeamsActivity(memberId);
     // Do not disturb and "be right back" are the member's own choice, so both are their preferred presence: one replaces the other
     // without being cleared in between, and the preferred presence is cleared only when neither is wanted any more.
-    const preferred = (w: TeamsWant | null) => w === 'dnd' || w === 'brb';
+    const preferred = (w: TeamsWant | null) => w === 'dnd' || w === 'brb' || w === 'focus';
     if (before === 'call' && want !== 'call') await this.write(user.id, `${base}/clearPresence`, { sessionId });
     if (preferred(before) && !preferred(want)) await this.write(user.id, `${base}/clearUserPreferredPresence`, {});
     if (want === 'call') await this.write(user.id, `${base}/setPresence`, { sessionId, availability: 'Busy', activity: 'InACall', expirationDuration: 'PT10M' });
     if (want === 'dnd') await this.write(user.id, `${base}/setUserPreferredPresence`, { availability: 'DoNotDisturb', activity: 'DoNotDisturb', expirationDuration: 'PT8H' });
     // A short break: if the office never says "back" (the server stopped), Teams forgets it by itself after an hour.
     if (want === 'brb') await this.write(user.id, `${base}/setUserPreferredPresence`, { availability: 'BeRightBack', activity: 'BeRightBack', expirationDuration: 'PT1H' });
+    // "Bin konzentriert": Busy. Graph lets nobody set Teams' own "Focusing" (an activity of Viva Insights, under do not disturb, which
+    // would silence Teams too); Busy is what a preferred presence offers between Available and DoNotDisturb, and Teams still notifies.
+    if (want === 'focus') await this.write(user.id, `${base}/setUserPreferredPresence`, { availability: 'Busy', activity: 'Busy', expirationDuration: 'PT1H' });
     if (want) {
       this.applied.set(memberId, want);
       // Whatever Teams said before no longer holds.

@@ -152,6 +152,12 @@
 .vo-dock-keyrow > dd { margin: 0; font: var(--vo-text-body); line-height: 1.4; }
 .vo-dock-key { display: inline-block; min-width: var(--vo-space-2xl); padding: 0 var(--vo-space-2xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-bottom-width: var(--vo-border-width-strong); border-radius: var(--vo-radius-control-sm); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-mono-caption); text-align: center; white-space: nowrap; }
 
+/* ---- under 860 px: icons only in the bar at rest, where its seven controls with their words would not fit; the word stays the name and the hint ---- */
+@container map (max-width: 859px) {
+  .vo-dock-bar[data-controls='6'] .vo-dock-label, .vo-dock-bar[data-controls='7'] .vo-dock-label { display: none; }
+  .vo-dock-bar[data-controls='6'] .vo-dock-item:not(.vo-dock-item--bare), .vo-dock-bar[data-controls='7'] .vo-dock-item:not(.vo-dock-item--bare) { padding: 0 var(--vo-space-xs); }
+}
+
 /* ---- under 640 px: icons only in the bar, the deck's button on a line of its own --------------- */
 @container map (max-width: 639px) {
   .vo-dock-bar { justify-content: space-between; padding: 0 var(--vo-space-2xs); }
