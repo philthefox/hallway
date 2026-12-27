@@ -40,6 +40,7 @@ export const states: Record<keyof typeof en, Message> = {
   'signin.error.demoTaken': 'Diesen Namen trägt schon jemand im Büro. Bitte wähl einen anderen.',
   'signin.error.demoFull': 'Die Demo ist gerade voll. Versuch es bitte in ein paar Minuten noch einmal.',
   'signin.error.demoAddress': 'Aus deinem Netzwerk sind schon mehrere Personen in der Demo. Versuch es bitte später noch einmal.',
+  'signin.error.demoRate': { one: 'Gerade gab es zu viele Anmeldungen zur Demo. Versuch es bitte in {count} Minute noch einmal.', other: 'Gerade gab es zu viele Anmeldungen zur Demo. Versuch es bitte in {count} Minuten noch einmal.' },
 
   'gate.signingIn.title': 'Du wirst angemeldet',
   'gate.signingIn.text': 'Teams teilt dem Büro mit, wer du bist.',

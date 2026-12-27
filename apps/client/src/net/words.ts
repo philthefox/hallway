@@ -60,16 +60,22 @@ export function signInProblemOf(status: number, json: any, invite: boolean): Sig
   return 'generic';
 }
 
-/** Why the demo did not let someone in, by the code of the office (apps/server/src/demo.ts). */
-export function demoProblemOf(status: number, json: any): SignInProblem {
+/** Why the demo did not let someone in, by the code of the office (apps/server/src/demo.ts). `retryAfter`: the header of that name, in seconds. */
+export function demoProblemOf(status: number, json: any, retryAfter = 0): SignInProblem {
   const code = json?.code;
   if (code === 'address_full') return 'demoAddress';
-  if (status === 429 || code === 'rate_limited') return 'rate';
+  if (status === 429 || code === 'rate_limited') return demoWaitMinutes(json, retryAfter) ? 'demoRate' : 'rate';
   if (code === 'name_taken') return 'demoTaken';
   if (code === 'name_blocked') return 'demoBlocked';
   if (code === 'demo_full') return 'demoFull';
   if (code === 'bad_name') return 'demoName';
   return 'generic';
+}
+
+/** In how many whole minutes the demo takes a sign-up again, at least 1; 0 when the office did not say. */
+export function demoWaitMinutes(json: any, retryAfter = 0): number {
+  const s = Number(json?.retryAfter) || Number(retryAfter) || 0;
+  return Number.isFinite(s) && s > 0 ? Math.max(1, Math.ceil(s / 60)) : 0;
 }
 
 const SIGN_IN_CODES: Record<string, SignInProblem> = {

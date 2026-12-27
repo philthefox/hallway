@@ -74,12 +74,12 @@ the demo.
 
 | Refusal code | Status | Why |
 |--------------|--------|-----|
-| `rate_limited` | 429 | More than `DEMO_SIGNUPS_PER_HOUR` attempts from one address in an hour. Every attempt counts. The address is the client address as `TRUST_PROXY` says ([11](11-deployment.md#reverse-proxies-and-trust_proxy)). |
+| `rate_limited` | 429 | `DEMO_SIGNUPS_PER_HOUR` visits begun from one address in an hour, or `DEMO_SIGNUPS_PER_MINUTE` by everyone in a minute. The answer carries `retryAfter` in seconds and the form says in how many minutes to try again. Only a sign-up that lets someone in counts: refused names (they count as failed sign-ins instead) and sign-ups a limit turned away do not, and a browser whose visit is still there goes on with that visit (at most `DEMO_REJOINS_PER_HOUR`, 10, an hour). The address is the client address as `TRUST_PROXY` says ([11](11-deployment.md#reverse-proxies-and-trust_proxy)). |
 | `bad_outfit` | 400 | The outfit is not a valid one |
 | `bad_name` | 400 | Not a name by the office's rules, longer than `DEMO_NAME_MAX` (24) characters, or no letter in it |
 | `name_blocked` | 400 | The name filter matched (below) |
 | `name_taken` | 409 | Someone in the office, colleagues included, already has this name, also when it only looks the same (Cyrillic or Greek lookalike letters, full-width letters; `sameName` in `packages/shared/src/names.ts`) |
-| `address_full` | 429 | `DEMO_PER_ADDRESS` visitors from this address are in already (an IPv6 address counts by its /64) |
+| `address_full` | 429 | `DEMO_PER_ADDRESS` visitors from this address are in already (an IPv6 address counts by its /48; never more than `DEMO_MAX_VISITORS`) |
 | `demo_full` | 503 | `DEMO_MAX_VISITORS` visitors are in already. The answer carries `max`. |
 
 A place is held only by someone who is there: a visitor whose page never connected, or whose last
@@ -246,8 +246,9 @@ All of them are read only when `DEMO_MODE=1`.
 | `DEMO_MAX_VISITORS` | `50` | Visitors at once (at least 1) |
 | `DEMO_IDLE_MINUTES` | `120` | A visitor idle this long is removed with their rows (at least 1) |
 | `DEMO_SESSION_HOURS` | `8` | Longest a visitor's session lasts, active or not (at least 1) |
-| `DEMO_SIGNUPS_PER_HOUR` | `5` | Sign-up attempts per address and hour (at least 1) |
-| `DEMO_PER_ADDRESS` | `3` | Visitors at once from one address, an IPv6 address by its /64 (at least 1) |
+| `DEMO_SIGNUPS_PER_HOUR` | `20` | Visits begun per address and hour; refused and rate-limited sign-ups do not count (at least 1) |
+| `DEMO_SIGNUPS_PER_MINUTE` | `20` | Visits begun by everyone together per minute (at least 1) |
+| `DEMO_PER_ADDRESS` | `8` | Visitors at once from one address, an IPv6 address by its /48, at most `DEMO_MAX_VISITORS` (at least 1) |
 | `DEMO_OFFLINE_MINUTES` | `10` | A visitor without a connected page is removed after this long (at least 1) |
 | `OPERATOR_HOST_LOG_DAYS` | none | How long the hosting provider keeps logs, for the privacy page |
 | `OPERATOR_IMPRINT` | none | Address (http or https) of the operator's imprint, linked from the legal pages |

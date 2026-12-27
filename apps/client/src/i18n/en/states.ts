@@ -39,6 +39,7 @@ export const states = {
   'signin.error.demoTaken': 'Someone in the office already has this name. Please choose another one.',
   'signin.error.demoFull': 'The demo is full right now. Please try again in a few minutes.',
   'signin.error.demoAddress': 'There are already several visitors from your network in the demo. Please try again later.',
+  'signin.error.demoRate': { one: 'Too many sign-ins to the demo just now. Please try again in {count} minute.', other: 'Too many sign-ins to the demo just now. Please try again in {count} minutes.' },
 
   'gate.signingIn.title': 'Signing you in',
   'gate.signingIn.text': 'Teams is telling the office who you are.',

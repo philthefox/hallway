@@ -205,11 +205,14 @@ export interface DemoConfig {
   idleMs: number;
   /** The longest a visitor's session lasts, active or not (DEMO_SESSION_HOURS, 8). */
   sessionMs: number;
-  /** Sign-ups per address (an IPv6 address by its /48) and hour (DEMO_SIGNUPS_PER_HOUR, 5); every attempt counts. */
+  /**
+   * Visits begun per address (an IPv6 address by its /48) and hour (DEMO_SIGNUPS_PER_HOUR, 20). Only a sign-up that
+   * lets someone in counts: not a refused one, not one a limit turned away, not a browser coming back with a valid session.
+   */
   signupsPerHour: number;
-  /** Sign-ups of everyone together per minute (DEMO_SIGNUPS_PER_MINUTE, 20); every attempt counts. */
+  /** Visits begun by everyone together per minute (DEMO_SIGNUPS_PER_MINUTE, 20); counted as `signupsPerHour`. */
   signupsPerMinute: number;
-  /** Visitors at once from one address (an IPv6 address by its /48) (DEMO_PER_ADDRESS, 3). */
+  /** Visitors at once from one address (an IPv6 address by its /48) (DEMO_PER_ADDRESS, 8; never more than `maxVisitors`). */
   perAddress: number;
   /** A visitor without a page connected is removed this long after they came in or their last page went (DEMO_OFFLINE_MINUTES, 10). */
   offlineMs: number;
@@ -307,6 +310,7 @@ export const TEST_LAYOUT_PATH = `${root}maps/fixtures/test-office.layout.json`;
 export function loadConfig(overrides: Partial<Config> = {}): Config {
   const production = env.NODE_ENV === 'production';
   const demo = env.DEMO_MODE === '1';
+  const demoMax = Math.max(1, wholeNumber(env.DEMO_MAX_VISITORS, 50));
   const tenantId = env.ENTRA_TENANT_ID ?? '';
   const teamsOn = !!(tenantId && env.ENTRA_CLIENT_ID && env.ENTRA_CLIENT_SECRET) && env.TEAMS_INTEGRATION !== '0';
   const graphUrl = env.GRAPH_URL ?? 'https://graph.microsoft.com/v1.0';
@@ -386,12 +390,13 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       hostLogDays: wholeNumber(env.OPERATOR_HOST_LOG_DAYS, 0),
     },
     demo: demo ? {
-      maxVisitors: Math.max(1, wholeNumber(env.DEMO_MAX_VISITORS, 50)),
+      maxVisitors: demoMax,
       idleMs: Math.max(1, wholeNumber(env.DEMO_IDLE_MINUTES, 20)) * 60000,
       sessionMs: Math.max(1, wholeNumber(env.DEMO_SESSION_HOURS, 8)) * 3600000,
-      signupsPerHour: Math.max(1, wholeNumber(env.DEMO_SIGNUPS_PER_HOUR, 5)),
+      signupsPerHour: Math.max(1, wholeNumber(env.DEMO_SIGNUPS_PER_HOUR, 20)),
       signupsPerMinute: Math.max(1, wholeNumber(env.DEMO_SIGNUPS_PER_MINUTE, 20)),
-      perAddress: Math.max(1, wholeNumber(env.DEMO_PER_ADDRESS, 3)),
+      // One company network behind one address: a team fits, the whole demo does not.
+      perAddress: Math.min(demoMax, Math.max(1, wholeNumber(env.DEMO_PER_ADDRESS, 8))),
       offlineMs: Math.max(1, wholeNumber(env.DEMO_OFFLINE_MINUTES, 10)) * 60000,
       bots: Math.min(12, wholeNumber(env.DEMO_BOTS, 10)),
       resetHour: Math.min(23, wholeNumber(env.DEMO_RESET_HOUR, 4)),

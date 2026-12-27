@@ -11,9 +11,10 @@ import { Mark } from './pages.tsx';
 
 export function SignInError({ problem, detail }: { problem: SignInProblem; detail: string }) {
   const t = useT();
+  const wait = useUi(s => s.signInWait);
   return (
     <div role="alert" className="vo-state-said" data-testid="signin-error" data-problem={problem}>
-      <p className="vo-problem">{problem === 'offline' ? t('common.noAnswer') : t(`signin.error.${problem}`, { max: DEMO_NAME_MAX })}</p>
+      <p className="vo-problem">{problem === 'offline' ? t('common.noAnswer') : t(`signin.error.${problem}`, { max: DEMO_NAME_MAX, count: wait })}</p>
       {detail && <p className="vo-state-detail">{t('signin.detail', { detail })}</p>}
     </div>
   );

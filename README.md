@@ -104,6 +104,11 @@ docker compose -f deploy/docker-compose.demo.yml up --build  # with Docker, on h
 
 Limits (visitors at once, sign-ups per hour, number of bots, reset hour) are `DEMO_*` variables,
 listed in [`.env.example`](.env.example) and [14 · Demo mode](docs/architecture/14-demo-mode.md).
+Only a sign-up that lets someone in counts against the sign-up limits: refused names and sign-ups a
+limit turned away do not, and a browser that comes back while its visit is still there goes on with
+the same visit. When a limit is reached, the form says in how many minutes to try again. The
+defaults suit a company network where many colleagues share one public address: 8 visitors at once
+and 20 visits begun an hour per address.
 For a demo on the internet, run it behind HTTPS with `NODE_ENV=production`, a `SESSION_SECRET` and
 `TRUST_PROXY` set to the number of proxies in front.
 
