@@ -121,6 +121,11 @@ export function prepareDemoDatabase(path: string, wipe: boolean): boolean {
 // ---- visitors ----------------------------------------------------------------------------------
 
 export type JoinRefusal = DemoNameProblem | 'name_taken' | 'demo_full' | 'address_full';
+/**
+ * How often one visit may come back through the form within an hour (`DemoVisitors.rejoin`). It spends
+ * nothing of the sign-ups of the address, so it has a limit of its own, per visit, counted when it worked.
+ */
+export const DEMO_REJOINS_PER_HOUR = 10;
 
 /**
  * The visitors of the demo: who came, from which address, when they last did something and when a
@@ -135,7 +140,7 @@ export class DemoVisitors {
   private lastActive = new Map<string, number>();
   /** When a page of the visitor was last seen connected (from the moment they came in). */
   private lastLive = new Map<string, number>();
-  /** The address each visitor came from, as the limits count it (an IPv6 address by its /64, `addressKey`). Kept for this run only. */
+  /** The address each visitor came from, as the limits count it (an IPv6 address by its /48, `demoAddressKey`). Kept for this run only. */
   private address = new Map<string, string>();
 
   constructor(private db: Db, private runtime: SpaceRuntime, private o: Pick<DemoConfig, 'maxVisitors' | 'idleMs' | 'offlineMs' | 'perAddress'>, private now: () => number = Date.now) {}
@@ -173,6 +178,29 @@ export class DemoVisitors {
       this.runtime.ensureMember(membership.id);
       return { userId: user.id, memberId: membership.id };
     });
+  }
+
+  /**
+   * A visitor whose browser comes back through the form while the session of the visit is still valid:
+   * the same visit goes on, with the name and the outfit chosen now. No new account, membership or
+   * session, so nobody sees them leave and come in, and the session ends when it would have.
+   * `gone`: the visit has ended in the meantime (idle or offline, `sweep`), so this is a new sign-up.
+   */
+  rejoin(memberId: string, rawName: unknown, outfit: Outfit): { userId: string; memberId: string } | DemoNameProblem | 'name_taken' | 'gone' {
+    this.sweep();
+    const row = this.db.member(memberId);
+    if (!row || row.provider !== DEMO_PROVIDER) return 'gone';
+    const checked = demoName(rawName);
+    if ('problem' in checked) return checked.problem;
+    if (row.name !== checked.name) {
+      const refused = this.runtime.rename(memberId, memberId, checked.name);
+      if (refused === 'name_taken') return 'name_taken';
+      if (refused) return 'bad_name';
+    }
+    this.db.saveOutfit(memberId, outfit);
+    this.runtime.showOutfit(memberId, outfit);
+    this.touch(memberId);
+    return { userId: row.user_id, memberId };
   }
 
   /** The visitor did something (a step, an action, a new connection): their idle time starts again. */

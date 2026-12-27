@@ -39,7 +39,7 @@ export type TeamsChoice = 'unset' | 'on' | 'off';
 
 /** What a sign-in by hand ended with, as a code. The card chooses its words from it. */
 export type SignInProblem = 'generic' | 'rate' | 'name' | 'invite' | 'microsoft' | 'guestAccount' | 'otherTenant' | 'notSetUp' | 'expired' | 'desktopOutdated' | 'blocked' | 'offline'
-  | 'demoName' | 'demoBlocked' | 'demoTaken' | 'demoFull' | 'demoAddress';
+  | 'demoName' | 'demoBlocked' | 'demoTaken' | 'demoFull' | 'demoAddress' | 'demoRate';
 
 export interface UiState {
   phase: Phase;
@@ -47,6 +47,8 @@ export interface UiState {
   /** Why a sign-in by hand did not work, and the technical words that came with it, for whoever runs the office. */
   signInError: SignInProblem | null;
   signInDetail: string;
+  /** With `demoRate`: in how many minutes the demo lets this address sign up again. */
+  signInWait: number;
   /** The office ended the session because the person signed out, here or in another window. */
   signedOut: boolean;
   /** Why signing in did not work, as a code the screens choose their words from. Null when nothing is wrong. */
@@ -219,7 +221,7 @@ export function drillsIn(from: PaneView | null, to: PaneView): boolean {
 function startsDocked(): boolean { const w = pageWidth(); return w !== null && docksAt(sizeOf(w)); }
 
 export const useUi = create<UiState>((set, get) => ({
-  phase: 'loading', endReason: '', signInError: null, signInDetail: '', signedOut: false, problem: null, problemDetail: '', methods: { devLogin: false, sso: false }, me: null, permissions: [],
+  phase: 'loading', endReason: '', signInError: null, signInDetail: '', signInWait: 0, signedOut: false, problem: null, problemDetail: '', methods: { devLogin: false, sso: false }, me: null, permissions: [],
   tick: 0, resumed: 0, toasts: NO_TOASTS, unseen: 0, log: [], selected: null, petCard: false, dialog: null, restarting: false, newVersion: false, rtt: 0,
   teams: { available: false, connected: false, choice: 'off' }, consent: 'personal', meetingEvents: false,
   blockedShown: false, deskFor: '', picking: null, rosterByTeam: false, notifications: { available: false, enabled: true }, tourSeen: false, mapFailed: false,

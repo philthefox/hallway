@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join as pathJoin } from 'node:path';
 import { DEFAULT_OUTFIT, sameName, type BusyLine } from '@vo/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DEMO_LAYOUT_PATH, loadConfig, startErrors, type DemoConfig } from './config.ts';
+import { DEFAULT_RATE_LIMITS, DEMO_LAYOUT_PATH, loadConfig, startErrors, type DemoConfig } from './config.ts';
 import { Db } from './db.ts';
-import { BOT_PROVIDER, DEMO_COLLEAGUES, DEMO_MARK, DEMO_PROVIDER, NUDGE_COOLDOWN_MS, DemoFeeds, colleagueDesks, demoDay, demoName, demoTextOk, prepareDemoDatabase } from './demo.ts';
+import { BOT_PROVIDER, DEMO_COLLEAGUES, DEMO_MARK, DEMO_PROVIDER, DEMO_REJOINS_PER_HOUR, NUDGE_COOLDOWN_MS, DemoFeeds, colleagueDesks, demoDay, demoName, demoTextOk, prepareDemoDatabase } from './demo.ts';
 import { demoAddressKey, shortAddress } from './limits.ts';
 import { TestClient, sleep, startServer, until } from './testkit.ts';
 import { WEATHER_DEFAULTS } from './weather.ts';
@@ -41,13 +41,16 @@ describe('the configuration', () => {
     Object.assign(process.env, { DEMO_MODE: '1', ENTRA_TENANT_ID: 't', ENTRA_CLIENT_ID: 'c', ENTRA_CLIENT_SECRET: 's', TEAMS_APP: '1', TEAMS_NOTIFICATIONS: '1', TEAMS_MEETING_EVENTS: '1', DEV_LOGIN: '1', OWNER_EMAILS: 'a@example.test', DEMO_MAX_VISITORS: '7', DEMO_IDLE_MINUTES: '30', DEMO_BOTS: '40' });
     delete process.env.LAYOUT_PATH;
     const c = loadConfig();
-    expect(c.demo).toMatchObject({ maxVisitors: 7, idleMs: 30 * 60000, bots: 12, signupsPerHour: 5, signupsPerMinute: 20, perAddress: 3, offlineMs: 10 * 60000, resetHour: 4, wipeOnStart: true });
+    expect(c.demo).toMatchObject({ maxVisitors: 7, idleMs: 30 * 60000, bots: 12, signupsPerHour: 20, signupsPerMinute: 20, perAddress: 7, offlineMs: 10 * 60000, resetHour: 4, wipeOnStart: true });
     expect([c.entra, c.teams, c.meetingEvents, c.notifications, c.directory, c.teamsApp, c.devLogin]).toEqual([null, null, null, null, null, false, false]);
     expect(c.ownerEmails).toEqual([]);
     expect(c.weather?.url).toMatch(/\.invalid\//);
     expect(c.layoutPath).toBe(DEMO_LAYOUT_PATH);
     delete process.env.DEMO_IDLE_MINUTES;
     expect(loadConfig().demo?.idleMs).toBe(20 * 60000);
+    // A company network behind one address: 8 at once, never more than the demo holds (7 above).
+    delete process.env.DEMO_MAX_VISITORS;
+    expect(loadConfig().demo).toMatchObject({ maxVisitors: 50, perAddress: 8, signupsPerHour: 20 });
   });
 });
 
@@ -224,32 +227,87 @@ describe('the demo', () => {
 });
 
 describe('limits of the demo', () => {
-  it('counts sign-ups per address and hour, by the address TRUST_PROXY says', async () => {
+  it('counts visits begun per address and hour, by the address TRUST_PROXY says', async () => {
     const s = await demoServer({ signupsPerHour: 2 }, { trustProxy: 1 });
     try {
       const from = (ip: string) => ({ 'x-forwarded-for': ip });
       expect((await join(s.base, 'One', from('203.0.113.1'))).status).toBe(200);
+      // A name the office refuses, twice, spends nothing of the hour.
       expect((await join(s.base, 'Admin', from('203.0.113.1'))).status).toBe(400);
+      expect((await join(s.base, 'One', from('203.0.113.1'))).status).toBe(409);
+      expect((await join(s.base, 'Two', from('203.0.113.1'))).status).toBe(200);
       const third = await join(s.base, 'Three', from('203.0.113.1'));
       expect([third.status, third.json.code]).toEqual([429, 'rate_limited']);
+      expect(third.json.retryAfter).toBeGreaterThan(3500);
+      expect(third.json.retryAfter).toBeLessThanOrEqual(3600);
       // Another address has its own count.
       expect((await join(s.base, 'Four', from('203.0.113.2'))).status).toBe(200);
     } finally { await s.close(); }
   });
 
-  it('counts an IPv6 address by its /48, for sign-ups and for visitors at once', async () => {
-    expect(demoAddressKey('2001:db8:1:2::5')).toBe(demoAddressKey('2001:db8:1:ffff::9'));
-    expect(demoAddressKey('2001:db8:1:2::5')).not.toBe(demoAddressKey('2001:db8:2::5'));
-    expect(demoAddressKey('203.0.113.7')).toBe('203.0.113.7');
-    const s = await demoServer({ signupsPerHour: 2, perAddress: 1 }, { trustProxy: 1 });
+  it('never counts a sign-up a limit refused: trying again does not push the wait further out', async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const s = await demoServer({ signupsPerHour: 1 }, { trustProxy: 1 });
     try {
-      const from = (ip: string) => ({ 'x-forwarded-for': ip });
-      // Two /64s of one /48: one visitor at once from all of it.
-      expect((await join(s.base, 'One', from('2001:db8:1:1::1'))).status).toBe(200);
-      expect((await join(s.base, 'Two', from('2001:db8:1:2::1'))).json.code).toBe('address_full');
-      // And the sign-ups of the hour are counted for the /48 as well.
-      expect((await join(s.base, 'Three', from('2001:db8:1:3::1'))).json.code).toBe('rate_limited');
-      expect((await join(s.base, 'Four', from('2001:db8:2::1'))).status).toBe(200);
+      const from = { 'x-forwarded-for': '203.0.113.9' };
+      expect((await join(s.base, 'Early Eve', from)).status).toBe(200);
+      now += 30 * 60000;
+      for (let i = 0; i < 5; i++) {
+        const r = await join(s.base, `Retry ${'abcde'[i]}`, from);
+        expect([r.status, r.json.code]).toEqual([429, 'rate_limited']);
+        expect(r.json.retryAfter).toBeLessThanOrEqual(30 * 60);
+      }
+      // An hour after the one visit that began, the address is let in again, however often it was turned away.
+      now += 30 * 60000 + 1000;
+      expect((await join(s.base, 'Later Lou', from)).status).toBe(200);
+    } finally { await s.close(); clock.mockRestore(); }
+  });
+
+  it('lets a browser whose visit is still there come back without spending the hour: the same visit, renamed', async () => {
+    const s = await demoServer({ signupsPerHour: 1, perAddress: 1 }, { trustProxy: 1 });
+    try {
+      const from = { 'x-forwarded-for': '203.0.113.10' };
+      const first = await join(s.base, 'Back Bea', from);
+      expect(first.status).toBe(200);
+      const memberId = first.json.memberId, userId = s.db.member(memberId)!.user_id;
+      const expiry = () => s.db.sql.prepare('SELECT expires_at FROM sessions WHERE user_id = ?').all(userId);
+      const before = expiry();
+      // Same browser, another name: let in, although the hour and the address are used up.
+      const again = await join(s.base, 'Back Ben', { ...from, cookie: first.cookie });
+      expect([again.status, again.json.memberId, again.cookie]).toEqual([200, memberId, '']);
+      // The same account and the same session, which ends when it would have; only the name changed.
+      expect(s.db.member(memberId)!.user_id).toBe(userId);
+      expect(expiry()).toEqual(before);
+      expect(s.db.member(memberId)!.name).toBe('Back Ben');
+      expect(s.demo!.visitors.list().map(v => v.name)).toEqual(['Back Ben']);
+      expect((await visitor(s.base, first.cookie).http('GET', '/api/me')).status).toBe(200);
+      // Without the session, the hour holds.
+      expect((await join(s.base, 'New Nora', from)).json.code).toBe('rate_limited');
+    } finally { await s.close(); }
+  });
+
+  it('lets one visit come back only so many times an hour', async () => {
+    const s = await demoServer({}, { trustProxy: 1 });
+    try {
+      const from = { 'x-forwarded-for': '203.0.113.11' };
+      const first = await join(s.base, 'Loop Lou', from);
+      const answers: number[] = [];
+      for (let i = 0; i < 30; i++) answers.push((await join(s.base, `Loop ${'abcdefghijklmnopqrstuvwxyzABCD'[i]}`, { ...from, cookie: first.cookie })).status);
+      expect(answers.slice(0, DEMO_REJOINS_PER_HOUR)).toEqual(Array(DEMO_REJOINS_PER_HOUR).fill(200));
+      expect(answers.slice(DEMO_REJOINS_PER_HOUR)).toEqual(Array(30 - DEMO_REJOINS_PER_HOUR).fill(429));
+      // Still one visitor, the one account it began with.
+      expect(s.demo!.visitors.list().map(v => v.id)).toEqual([first.json.memberId]);
+    } finally { await s.close(); }
+  });
+
+  it('treats a browser whose visit has ended as a new sign-up, under the limits of sign-ups', async () => {
+    const s = await demoServer({ signupsPerHour: 1 }, { trustProxy: 1 });
+    try {
+      const from = { 'x-forwarded-for': '203.0.113.12' };
+      const first = await join(s.base, 'Gone Gus', from);
+      s.demo!.visitors.remove(first.json.memberId);
+      expect((await join(s.base, 'Gone Gus', { ...from, cookie: first.cookie })).json.code).toBe('rate_limited');
     } finally { await s.close(); }
   });
 
@@ -258,21 +316,50 @@ describe('limits of the demo', () => {
     try {
       const from = (ip: string) => ({ 'x-forwarded-for': ip });
       expect((await join(s.base, 'One', from('203.0.113.1'))).status).toBe(200);
+      // A refused name is not a visit: it takes nothing of the minute.
+      expect((await join(s.base, 'Admin', from('198.51.100.1'))).status).toBe(400);
       expect((await join(s.base, 'Two', from('198.51.100.1'))).status).toBe(200);
       const third = await join(s.base, 'Three', from('192.0.2.1'));
       expect([third.status, third.json.code]).toEqual([429, 'rate_limited']);
+      expect(third.json.retryAfter).toBeLessThanOrEqual(60);
     } finally { await s.close(); }
   });
 
-  it('ends the session a browser still had when it joins again', async () => {
+  it('does not count a visitor turned away because the address is full, and lets the next one in once a place is free', async () => {
+    const s = await demoServer({ signupsPerHour: 2, perAddress: 1 }, { trustProxy: 1 });
+    try {
+      const from = { 'x-forwarded-for': '203.0.113.20' };
+      const first = await join(s.base, 'Full Fay', from);
+      expect(first.status).toBe(200);
+      for (const name of ['Wait One', 'Wait Two', 'Wait Three']) expect((await join(s.base, name, from)).json.code).toBe('address_full');
+      expect((await visitor(s.base, first.cookie).http('POST', '/api/auth/logout')).status).toBe(200);
+      expect((await join(s.base, 'Next Ned', from)).status).toBe(200);
+    } finally { await s.close(); }
+  });
+
+  it('stops whoever hammers the form with names it refuses', async () => {
+    const s = await demoServer({}, { trustProxy: 1, rateLimits: { ...DEFAULT_RATE_LIMITS, signIn: 3 } });
+    try {
+      const from = { 'x-forwarded-for': '203.0.113.30' };
+      for (let i = 0; i < 3; i++) expect((await join(s.base, 'Admin', from)).status).toBe(400);
+      const r = await join(s.base, 'Proper Pia', from);
+      expect([r.status, r.json.code]).toEqual([429, 'rate_limited']);
+      // Somebody else is not.
+      expect((await join(s.base, 'Other Ole', { 'x-forwarded-for': '203.0.113.31' })).status).toBe(200);
+    } finally { await s.close(); }
+  });
+
+  it('keeps the session a browser still had when it joins again, and refuses a name someone else has', async () => {
     const s = await demoServer();
     try {
       const first = await join(s.base, 'Visiting Vera');
+      await join(s.base, 'Other Otto');
       expect((await visitor(s.base, first.cookie).http('GET', '/api/me')).status).toBe(200);
+      const taken = await join(s.base, 'Other Otto', { cookie: first.cookie });
+      expect([taken.status, taken.json.code]).toEqual([409, 'name_taken']);
       const again = await join(s.base, 'Visiting Vic', { cookie: first.cookie });
-      expect(again.status).toBe(200);
-      expect((await visitor(s.base, first.cookie).http('GET', '/api/me')).status).toBe(401);
-      expect((await visitor(s.base, again.cookie).http('GET', '/api/me')).status).toBe(200);
+      expect([again.status, again.json.memberId]).toEqual([200, first.json.memberId]);
+      expect((await visitor(s.base, first.cookie).http('GET', '/api/me')).json.user.name).toBe('Visiting Vic');
     } finally { await s.close(); }
   });
 

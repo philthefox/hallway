@@ -1,7 +1,7 @@
 /** The public demo on the page (model/demo.ts, net/words.ts): the outfits to pick from, the first check of a name, and the words for a refusal. */
 import { cleanName } from '@vo/shared';
 import { describe, expect, it } from 'vitest';
-import { demoProblemOf } from '../net/words.ts';
+import { demoProblemOf, demoWaitMinutes } from '../net/words.ts';
 import { translate } from '../i18n/index.ts';
 import { lineText } from './busy.ts';
 import { DEMO_NAME_MAX, DEMO_OUTFITS, demoNameOf, fictional, setDemo } from './demo.ts';
@@ -27,6 +27,12 @@ describe('the demo on the page', () => {
     expect(demoProblemOf(503, { code: 'demo_full' })).toBe('demoFull');
     expect(demoProblemOf(429, { code: 'address_full' })).toBe('demoAddress');
     expect(demoProblemOf(429, { code: 'rate_limited' })).toBe('rate');
+    // With the wait the office names, the card says it in minutes.
+    expect(demoProblemOf(429, { code: 'rate_limited', retryAfter: 1800 })).toBe('demoRate');
+    expect(demoProblemOf(429, { code: 'rate_limited' }, 40)).toBe('demoRate');
+    expect([demoWaitMinutes({ retryAfter: 1800 }), demoWaitMinutes({ retryAfter: 61 }), demoWaitMinutes({ retryAfter: 5 }), demoWaitMinutes({}, 3600), demoWaitMinutes({})]).toEqual([30, 2, 1, 60, 0]);
+    expect(translate('en', 'signin.error.demoRate', { count: 1 })).toBe('Too many sign-ins to the demo just now. Please try again in 1 minute.');
+    expect(translate('de', 'signin.error.demoRate', { count: 30 })).toBe('Gerade gab es zu viele Anmeldungen zur Demo. Versuch es bitte in 30 Minuten noch einmal.');
     expect(demoProblemOf(500, null)).toBe('generic');
   });
 

@@ -18,7 +18,7 @@ import { HELD_KEY, RELOADED_KEY, SIGNED_OUT_KEY, forgetPerson, lagOf, languageTo
 import { confirmFinal, resumeStep } from './resume.ts';
 import { inTeams, linkTarget, onTeamsLifecycle, teamsLoaded, teamsToken, teamsUser } from './teamsHost.ts';
 import { suspendSounds } from '../ui/busy/sound.ts';
-import { bookingProblem, demoProblemOf, signInProblemOf, signInReturn, signedOut, teamsReturn, type BookingProblem } from './words.ts';
+import { bookingProblem, demoProblemOf, demoWaitMinutes, signInProblemOf, signInReturn, signedOut, teamsReturn, type BookingProblem } from './words.ts';
 
 const params = new URLSearchParams(location.search);
 /**
@@ -565,7 +565,7 @@ class Office {
   async demoJoin(name: string, outfit: Outfit): Promise<void> {
     try {
       const r = await api('POST', '/api/demo/join', { name, outfit });
-      if (r.status !== 200) { ui().set({ signInError: demoProblemOf(r.status, r.json), signInDetail: '' }); return; }
+      if (r.status !== 200) { ui().set({ signInError: demoProblemOf(r.status, r.json, r.retryAfter), signInDetail: '', signInWait: demoWaitMinutes(r.json, r.retryAfter) }); return; }
     } catch { ui().set({ signInError: 'offline', signInDetail: '' }); return; }
     await this.boot({ trust: true });
   }

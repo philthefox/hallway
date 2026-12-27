@@ -92,6 +92,18 @@ test('a visitor tries the demo: name and look, a made-up office with colleagues,
   expect((await refused.json()).code).toBe('demo_disabled');
 });
 
+test('turned away for signing up too often, the form says in how many minutes to try again', async ({ page }, info) => {
+  const lang = info.project.name as Lang, tr = trOf(lang);
+  // The demo office of the browser tests lets everyone in (global-setup.ts): the refusal is the office's answer, stood in for.
+  await page.route('**/api/demo/join', route => route.fulfill({ status: 429, headers: { 'retry-after': '1740' }, contentType: 'application/json', body: JSON.stringify({ error: 'too many requests', code: 'rate_limited', retryAfter: 1740 }) }));
+  await page.goto('/');
+  await page.getByTestId('demo-name').fill(`Rita ${lang} ${Date.now() % 100000}`);
+  await page.getByTestId('demo-enter').click();
+  await expect(page.getByTestId('signin-error')).toHaveAttribute('data-problem', 'demoRate');
+  await expect(page.getByTestId('signin-error')).toHaveText(tr('signin.error.demoRate', { count: 29 }));
+  await expect(page.getByTestId('demo-form')).toBeVisible();
+});
+
 test('two visitors meet: the conversation card says what an install of their own would do, and has nothing to press', async ({ page, browser }, info) => {
   const lang = info.project.name as Lang, tr = trOf(lang);
   const stamp = Date.now() % 100000;

@@ -20,7 +20,7 @@ import { AYA_DEFAULT_URL, AYA_FEATURES, AYA_MAX_BYTES, AYA_MAX_CONNECTIONS, AyaS
 import { BusyOffice } from './busy.ts';
 import { DailyBackup } from './backup.ts';
 import { TEST_LAYOUT_PATH, withDemo, type Config } from './config.ts';
-import { DEMO_PROVIDER, DemoOffice, demoWeatherFetch, prepareDemoDatabase } from './demo.ts';
+import { DEMO_PROVIDER, DEMO_REJOINS_PER_HOUR, DemoOffice, demoWeatherFetch, prepareDemoDatabase, type JoinRefusal } from './demo.ts';
 import { Db, hasJoined, isDbError, newId, shownName, type TeamsChoice } from './db.ts';
 import { COPIES_KEPT_DAYS, DirectorySync, pruneCopies } from './directory.ts';
 import { legalLanguage, legalPages } from './legal.ts';
@@ -667,33 +667,63 @@ export async function createApp(given: Config) {
   }
 
   if (demo && config.demo) {
-    // "Try the demo": a name and an outfit, and the visitor is in. Every attempt counts against the address, per hour
-    // (behind the proxies TRUST_PROXY names, the client's address). Refusals carry a code: bad_name, name_blocked,
-    // name_taken, demo_full, rate_limited.
-    // IPv6 addresses count by their /48 here (`demoAddressKey`): whoever has one /64 usually has a whole /48 to choose from.
-    // And all sign-ups together have a limit a minute (DEMO_SIGNUPS_PER_MINUTE), against many addresses at once.
-    const signups = new RateLimiter(3600000), allSignups = new RateLimiter(60000);
+    // "Try the demo": a name and an outfit, and the visitor is in. Refusals carry a code: bad_outfit, bad_name,
+    // name_blocked, name_taken, demo_full, address_full, rate_limited (with `retryAfter`, in seconds).
+    // Only visits that begin count against the limits of sign-ups: DEMO_SIGNUPS_PER_HOUR per address (behind the
+    // proxies TRUST_PROXY names, the client's address; an IPv6 address by its /48, `demoAddressKey`, since whoever has
+    // one /64 usually has a whole /48 to choose from), and DEMO_SIGNUPS_PER_MINUTE of everyone together, against many
+    // addresses at once. A request a limit refuses is never counted, so trying again does not push the wait further
+    // out: a whole company may sit behind one address. A refused name counts as a failed sign-in, per address as the
+    // demo counts it (RATE_LIMITS signIn a minute), so whoever hammers the form is still stopped.
+    // A browser that comes back with the session of a visit still there goes on with that visit (`rejoin`): no new
+    // account and no new session, nothing spent of the address, DEMO_REJOINS_PER_HOUR times an hour per visit.
+    const signups = new RateLimiter(3600000), allSignups = new RateLimiter(60000), rejoins = new RateLimiter(3600000);
     const demoOptions = config.demo;
+    const refusedJoin = (reply: FastifyReply, failKey: string, code: JoinRefusal) => {
+      // Full is a limit, not a mistake: not counted. A name the office refuses is.
+      if (code !== 'demo_full' && code !== 'address_full') limiter.take(failKey, rates.signIn);
+      const status = code === 'demo_full' ? 503 : code === 'address_full' ? 429 : code === 'name_taken' ? 409 : 400;
+      return reply.code(status).send({ error: 'not let in', code: code, ...(code === 'demo_full' ? { max: demoOptions.maxVisitors } : code === 'address_full' ? { max: demoOptions.perAddress } : {}) });
+    };
     app.post('/api/demo/join', { bodyLimit: 4096 }, async (req, reply) => {
-      const ip = ipOf(req.raw), key = demoAddressKey(ip);
-      const wait = signups.take(`demo:ip:${key}`, demoOptions.signupsPerHour) || allSignups.take('demo:all', demoOptions.signupsPerMinute);
+      const ip = ipOf(req.raw), key = demoAddressKey(ip), failKey = `signin:demo:ip:${key}`;
+      const failed = limiter.blocked(failKey, rates.signIn);
+      if (failed) return tooMany(reply, failed);
+      const me = currentMember(req);
+      const returning = me && me.user.provider === DEMO_PROVIDER ? me.membership.id : '';
+      const rejoinKey = `demo:rejoin:${returning}`;
+      const wait = returning
+        ? rejoins.blocked(rejoinKey, DEMO_REJOINS_PER_HOUR)
+        : signups.blocked(`demo:ip:${key}`, demoOptions.signupsPerHour) || allSignups.blocked('demo:all', demoOptions.signupsPerMinute);
       if (wait) return tooMany(reply, wait);
       const body = (req.body ?? {}) as { name?: unknown; outfit?: unknown };
       const outfit = readOutfit(body.outfit);
-      if (!outfit) return reply.code(400).send({ error: 'outfit required', code: 'bad_outfit' });
-      let joined: ReturnType<typeof demo.visitors.join>;
-      try { joined = demo.visitors.join(body.name, outfit, key); } catch (err) {
+      if (!outfit) { limiter.take(failKey, rates.signIn); return reply.code(400).send({ error: 'outfit required', code: 'bad_outfit' }); }
+      try {
+        if (returning) {
+          const back = demo.visitors.rejoin(returning, body.name, outfit);
+          if (typeof back === 'object') {
+            rejoins.take(rejoinKey, DEMO_REJOINS_PER_HOUR);
+            logAudit('signin', { method: 'demo', userId: back.userId, memberId: back.memberId, ip: shortAddress(ip), forwarded: from(req).forwarded, returning: true });
+            return { ok: true, memberId: back.memberId };
+          }
+          if (back !== 'gone') return refusedJoin(reply, failKey, back);
+          // The visit ended in the meantime: this is a sign-up like any other, and the limits of sign-ups hold.
+          const again = signups.blocked(`demo:ip:${key}`, demoOptions.signupsPerHour) || allSignups.blocked('demo:all', demoOptions.signupsPerMinute);
+          if (again) return tooMany(reply, again);
+        }
+        const joined = demo.visitors.join(body.name, outfit, key);
+        if (typeof joined === 'string') return refusedJoin(reply, failKey, joined);
+        signups.take(`demo:ip:${key}`, demoOptions.signupsPerHour);
+        allSignups.take('demo:all', demoOptions.signupsPerMinute);
+        setSession(req, reply, joined.userId, demoOptions.sessionMs);
+        // Strangers sign in here: the line says roughly where from (a /24 or /48), not the address itself.
+        logAudit('signin', { method: 'demo', userId: joined.userId, memberId: joined.memberId, ip: shortAddress(ip), forwarded: from(req).forwarded });
+        return { ok: true, memberId: joined.memberId };
+      } catch (err) {
         if (!isDbError(err)) throw err;
         return reply.code(503).header('Retry-After', 2).send({ code: 'not_saved', retryAfter: 2 });
       }
-      if (typeof joined === 'string') {
-        const status = joined === 'demo_full' ? 503 : joined === 'address_full' ? 429 : joined === 'name_taken' ? 409 : 400;
-        return reply.code(status).send({ error: 'not let in', code: joined, ...(joined === 'demo_full' ? { max: demoOptions.maxVisitors } : joined === 'address_full' ? { max: demoOptions.perAddress } : {}) });
-      }
-      setSession(req, reply, joined.userId, demoOptions.sessionMs);
-      // Strangers sign in here: the line says roughly where from (a /24 or /48), not the address itself.
-      logAudit('signin', { method: 'demo', userId: joined.userId, memberId: joined.memberId, ip: shortAddress(ip), forwarded: from(req).forwarded });
-      return { ok: true, memberId: joined.memberId };
     });
   }
 
