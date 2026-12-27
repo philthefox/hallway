@@ -1,0 +1,50 @@
+# One host, two services. Copy deploy/.env.example to deploy/.env first.
+# Run from the repository root: docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+services:
+  office:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${OFFICE_HOST}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET}
+      # Signs the cookies of a sign-in under way. The server does not start in production without it.
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      OWNER_EMAILS: ${OWNER_EMAILS}
+      # The office is only reachable through Caddy below, which names the client in X-Forwarded-For.
+      TRUST_PROXY: 1
+      TEAMS_APP: ${TEAMS_APP:-0}
+      # Who decides about Teams for a member: each person (personal, the default), or the organisation for everyone. See docs/architecture, "Who decides".
+      TEAMS_CONSENT: ${TEAMS_CONSENT:-personal}
+      # Optional files on the volume: rooms linked to room mailboxes, and who sits where.
+      ROOMS_PATH: ${ROOMS_PATH:-}
+      SEATING_PATH: ${SEATING_PATH:-}
+      # 0 only for the hours until the app registration issues the acct claim. See docs/architecture, "Microsoft sign-in".
+      TEAMS_REQUIRE_ACCT: ${TEAMS_REQUIRE_ACCT:-1}
+      # Who is inside the office's Teams meetings, from Microsoft Graph. See docs/architecture, "Who is inside a meeting".
+      TEAMS_MEETING_EVENTS: ${TEAMS_MEETING_EVENTS:-0}
+      GRAPH_SUBSCRIPTIONS_BASE: ${GRAPH_SUBSCRIPTIONS_BASE:-}
+      GRAPH_CERT: ${GRAPH_CERT:-}
+      GRAPH_KEY: ${GRAPH_KEY:-}
+      LOG: ${LOG:-1}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}
+      OPERATOR_RETENTION: ${OPERATOR_RETENTION:-}
+      OPERATOR_TERMS: ${OPERATOR_TERMS:-}
+      LEGAL_TEXT_REVIEWED: ${LEGAL_TEXT_REVIEWED:-0}
+    volumes: [office-data:/data]
+    # The health check comes with the image (deploy/Dockerfile): GET /readyz.
+
+  caddy:
+    # Pinned by digest, as the image of the office (deploy/Dockerfile). To update: `docker buildx imagetools inspect caddy:2`.
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { OFFICE_HOST: "${OFFICE_HOST}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data]
+
+volumes:
+  office-data:
+  caddy-data:

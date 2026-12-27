@@ -1,0 +1,728 @@
+/*
+ * Hallway: design tokens (revision 2).
+ * Source of truth for docs/architecture/03-rendering.md. Every pair used for text or for a mark is listed
+ * with its contrast ratio in that document (appendix A: chrome, appendix B: the map).
+ *
+ * Themes are chosen with two attributes on the root element:
+ *   data-theme = light | dark | contrast      (absent: follows the system, see the media query)
+ *   data-host  = teams                        (set when the page runs inside Microsoft Teams)
+ * Inside Teams only the neutrals, the focus ring and the scrim follow the host. The action colour
+ * stays Aya blue, teal stays "you", violet stays "a Teams meeting".
+ * Each chrome theme carries the map tokens of its world: light themes Day, dark themes Evening,
+ * contrast Plan (03-world-art.md).
+ * Order matters: the high-contrast block comes last so it wins inside Teams as well.
+ */
+
+/* ---------- 1. Fixed scales: the same in every theme ---------- */
+:root {
+  /* Type. The first family needs no download. The second is the signage voice (room names, times,
+     keys): Geist Mono, SIL Open Font License, self-hosted as one woff2; the fallbacks are installed
+     with every system we run on. */
+  --vo-font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --vo-font-mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Type ramp as `font` shorthands: weight size/line-height family. */
+  --vo-text-caption-xs: 600 10px/14px var(--vo-font-ui);
+  --vo-text-caption: 400 12px/16px var(--vo-font-ui);
+  --vo-text-caption-strong: 600 12px/16px var(--vo-font-ui);
+  --vo-text-body: 400 14px/20px var(--vo-font-ui);
+  --vo-text-body-strong: 600 14px/20px var(--vo-font-ui);
+  --vo-text-subtitle: 600 16px/22px var(--vo-font-ui);
+  --vo-text-title: 600 20px/28px var(--vo-font-ui);
+  --vo-text-display: 600 24px/32px var(--vo-font-ui);
+  --vo-text-mono-caption: 500 11px/16px var(--vo-font-mono);
+  --vo-text-mono-body: 600 13px/20px var(--vo-font-mono);
+  --vo-tracking-title: -0.01em;
+  --vo-tracking-mono: 0.02em;
+
+  /* Spacing: a 4 px grid with the 2, 6 and 10 px nudges both parents have (Aya's ladder names). */
+  --vo-space-4xs: 2px;
+  --vo-space-3xs: 4px;
+  --vo-space-2xs: 6px;
+  --vo-space-xs: 8px;
+  --vo-space-sm: 10px;
+  --vo-space-md: 12px;
+  --vo-space-lg: 16px;
+  --vo-space-xl: 20px;
+  --vo-space-2xl: 24px;
+  --vo-space-3xl: 32px;
+  --vo-space-4xl: 40px;
+  --vo-space-5xl: 48px;
+
+  /* Sizes */
+  --vo-control-height-sm: 28px;
+  --vo-control-height-md: 32px;
+  --vo-control-height-lg: 40px;
+  --vo-target-min: 24px;
+  --vo-icon-sm: 16px;
+  --vo-icon-md: 20px;
+  --vo-icon-lg: 24px;
+  --vo-icon-stroke: 1.5px;
+  --vo-pixel: 2px;
+  --vo-mark: 10px; /* 5 x 5 cells of 2 px: marks inside tags, on portraits, in rows */
+  --vo-mark-lg: 14px; /* 7 x 7 cells of 2 px: marks in plates, labels and list headers */
+  --vo-portrait-xs: 16px;
+  --vo-portrait-sm: 32px;
+  --vo-portrait-md: 48px;
+  --vo-portrait-lg: 96px;
+  --vo-tag-height: 20px;
+  --vo-row-compact: 32px;
+  --vo-row-1: 40px;
+  --vo-row-2: 48px;
+  --vo-row-3: 64px;
+  --vo-chrome-height: 40px;
+  --vo-dock-lower: 56px;
+  --vo-dock-upper: 64px;
+  --vo-dock-max: 640px;
+  --vo-pane-width: 320px;
+  --vo-pane-width-booking: 440px;
+  --vo-pane-width-wide: 360px;
+  --vo-popover-width: 296px;
+  --vo-callout-width: 280px;
+  --vo-dock-upper-narrow: 100px;
+  --vo-pile-overlap: 8px;
+  --vo-toast-width: 400px;
+  --vo-palette-width: 560px;
+  --vo-state-width: 400px;
+  --vo-dialog-width-sm: 400px;
+  --vo-dialog-width-md: 560px;
+  --vo-gutter: 12px;
+
+  /* Radii: Aya's names with Aya's values. */
+  --vo-radius-tag: 4px;
+  --vo-radius-control-sm: 6px;
+  --vo-radius-control: 8px;
+  --vo-radius-container: 10px;
+  --vo-radius-overlay: 14px;
+  --vo-radius-surface: 16px;
+  --vo-radius-pill: 9999px;
+
+  /* Borders */
+  --vo-border-width-hairline: 1px;
+  --vo-border-width-surface: 1px;
+  --vo-border-width-strong: 2px;
+  --vo-border-width-focus: 2px;
+
+  /* Motion. Chrome eases; things that belong to the world move in steps. */
+  --vo-duration-instant: 50ms;
+  --vo-duration-faster: 100ms;
+  --vo-duration-fast: 150ms;
+  --vo-duration-normal: 200ms;
+  --vo-duration-slow: 300ms;
+  --vo-duration-slower: 500ms;
+  --vo-duration-camera: 1200ms;
+  --vo-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --vo-easing-enter: cubic-bezier(0, 0, 0, 1);
+  --vo-easing-exit: cubic-bezier(0.3, 0, 1, 1);
+  --vo-easing-linear: linear;
+  --vo-easing-pixel: steps(4, end);
+
+  /* Layers */
+  --vo-layer-map: 0;
+  --vo-layer-map-overlay: 10;
+  --vo-layer-chrome: 20;
+  --vo-layer-pane: 30;
+  --vo-layer-popover: 50;
+  --vo-layer-hint: 60;
+  --vo-layer-modal: 80;
+  --vo-layer-toast: 90;
+  --vo-layer-tooltip: 100;
+  --vo-layer-skip: 110;
+
+  /* The map without a connection: one filter on the canvas element, reached in three steps. */
+  --vo-map-disconnected-saturation: 0.25;
+}
+
+/* Composed effects. Declared wherever a theme is named, so they resolve against that theme. */
+:root,
+[data-theme],
+[data-host] {
+  --vo-focus-shadow: 0 0 0 2px var(--vo-color-bg-surface), 0 0 0 4px var(--vo-color-focus-ring);
+  --vo-focus-shadow-inset: inset 0 0 0 2px var(--vo-color-focus-ring);
+  /* The one recipe for chrome that floats on the map at rest: search, overview, dock, zoom, mode line. */
+  --vo-chrome-border: var(--vo-border-width-surface) solid var(--vo-color-border-chrome);
+  --vo-chrome-shadow: var(--vo-elevation-1);
+}
+
+/* Fingers need more room than a pointer. */
+@media (pointer: coarse) {
+  :root {
+    --vo-control-height-sm: 36px;
+    --vo-control-height-md: 40px;
+    --vo-control-height-lg: 44px;
+    --vo-chrome-height: 44px;
+    --vo-target-min: 44px;
+  }
+}
+
+/*
+ * Breakpoints are container queries on the map area (container-name: map), not on the window:
+ *   below 640: pane is a bottom sheet, dock shows icons, zoom hidden
+ *   640 to 1023: pane overlays from the right
+ *   from 1024: pane stands beside the map (the camera shifts; the canvas is not resized)
+ *   from 1440: pane 360 px, dock up to 720 px
+ *   820: settings split into navigation and content
+ * Custom properties cannot be used inside a query, so the numbers live here and in 01, section 3.4.
+ */
+@container map (max-width: 639px) {
+  :root {
+    --vo-gutter: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --vo-duration-instant: 0.01ms;
+    --vo-duration-faster: 0.01ms;
+    --vo-duration-fast: 0.01ms;
+    --vo-duration-normal: 0.01ms;
+    --vo-duration-slow: 0.01ms;
+    --vo-duration-slower: 0.01ms;
+    --vo-duration-camera: 0.01ms;
+    --vo-easing-pixel: steps(1, end);
+  }
+}
+
+/* ---------- 2. Light (browser; Aya's palette; world: Day) ---------- */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --vo-color-bg-page: #f7f8f9;
+  --vo-color-bg-chrome: #e9e9ed;
+  --vo-color-bg-chrome-hover: #dfdfe4;
+  --vo-color-bg-chrome-pressed: #d4d4d8;
+  --vo-color-border-chrome: #c4c4cc;
+  --vo-color-bg-surface: #ffffff;
+  --vo-color-bg-raised: #ffffff;
+  --vo-color-bg-subtle: #f1f1f3;
+  --vo-color-bg-hover: #f1f1f3;
+  --vo-color-bg-pressed: #e9e9ed;
+  --vo-color-bg-selected: #e9effd;
+  --vo-color-text-default: #18181b;
+  --vo-color-text-muted: #4f4f52;
+  --vo-color-text-subtle: #66666b;
+  --vo-color-text-disabled: #a1a1aa;
+  --vo-color-border-hairline: #e4e4e7;
+  --vo-color-border-surface: #d4d4d8;
+  --vo-color-border-control: #85858b;
+  --vo-color-action-primary: #225fe7;
+  --vo-color-action-primary-hover: #1b50cc;
+  --vo-color-action-primary-pressed: #1643ad;
+  --vo-color-action-primary-edge: #225fe7;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #1f58d6;
+  --vo-color-action-strong: #18181b;
+  --vo-color-text-on-strong: #ffffff;
+  --vo-color-here-fill: #17807a;
+  --vo-color-text-on-here: #ffffff;
+  --vo-color-here-text: #17807a;
+  --vo-color-here-tint: #e3f0ef;
+  --vo-color-here-tint-chrome: #c7d8db;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #5b3ad6;
+  --vo-color-meeting-tint: #f0edfd;
+  --vo-color-success-text: #177a3c;
+  --vo-color-success-bg: #e3efe8;
+  --vo-color-warning-text: #8a5a00;
+  --vo-color-warning-bg: #efe8db;
+  --vo-color-danger-text: #c20d17;
+  --vo-color-danger-bg: #f9e7e8;
+  --vo-color-danger-fill: #ce0d18;
+  --vo-color-text-on-danger: #ffffff;
+  --vo-color-presence-available: #16923f;
+  --vo-color-presence-dnd: #d32535;
+  --vo-color-presence-away: #a86c00;
+  --vo-color-presence-offline: #6b6b70;
+  --vo-color-presence-meeting: #6e4aed;
+  --vo-color-focus-ring: #225fe7;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(24 24 27 / 0.4);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.14);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.12), 0 4px 8px rgb(0 0 0 / 0.14);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.14);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.12), 0 32px 64px rgb(0 0 0 / 0.14);
+  /* the world set that goes with this theme: Day */
+  --vo-map-tag-bg: rgb(238 240 244 / 0.94);
+  --vo-map-tag-border: #4b566e;
+  --vo-map-tag-text: #1b2030;
+  --vo-map-tag-self-bg: #17807a;
+  --vo-map-tag-self-text: #ffffff;
+  --vo-map-tag-self-border: #1b2030;
+  --vo-map-tag-self-key: #f6f7f9;
+  --vo-map-signal: #17807a;
+  --vo-map-signal-key: #f6f7f9;
+  --vo-map-focus: #17807a;
+  --vo-map-outline-other: #4b566e;
+  --vo-map-outline-meeting: #6e4aed;
+  --vo-map-mark-key: #1b2030;
+  --vo-map-mark-blank: #f6f7f9;
+  --vo-map-door-frame-outer: #1b2030;
+  --vo-map-door-frame-inner: #f6f7f9;
+  --vo-map-door-free: #e2e6ed;
+  --vo-map-door-soon: #6e4aed;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #5b9dbd;
+}
+
+/* ---------- 3. Dark (browser; Aya's palette; world: Evening) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):not([data-host]) {
+    color-scheme: dark;
+    --vo-color-bg-page: #0a0a0a;
+    --vo-color-bg-chrome: #0e0e0e;
+    --vo-color-bg-chrome-hover: #1f1f23;
+    --vo-color-bg-chrome-pressed: #27272a;
+    --vo-color-border-chrome: #3a3a40;
+    --vo-color-bg-surface: #111111;
+    --vo-color-bg-raised: #18181b;
+    --vo-color-bg-subtle: #1f1f23;
+    --vo-color-bg-hover: #27272a;
+    --vo-color-bg-pressed: #303035;
+    --vo-color-bg-selected: #15213d;
+    --vo-color-text-default: #f5f5f5;
+    --vo-color-text-muted: #b4b4b8;
+    --vo-color-text-subtle: #909096;
+    --vo-color-text-disabled: #5f5f66;
+    --vo-color-border-hairline: #2a2a2e;
+    --vo-color-border-surface: #3a3a40;
+    --vo-color-border-control: #77777e;
+    --vo-color-action-primary: #2563eb;
+    --vo-color-action-primary-hover: #1d58d8;
+    --vo-color-action-primary-pressed: #1a4cc0;
+    --vo-color-action-primary-edge: #82aaff;
+    --vo-color-text-on-primary: #ffffff;
+    --vo-color-action-primary-text: #82aaff;
+    --vo-color-action-strong: #f5f5f5;
+    --vo-color-text-on-strong: #18181b;
+    --vo-color-here-fill: #35d2c1;
+    --vo-color-text-on-here: #04211e;
+    --vo-color-here-text: #35d2c1;
+    --vo-color-here-tint: #17302d;
+    --vo-color-here-tint-chrome: #15312e;
+    --vo-color-meeting-fill: #6e4aed;
+    --vo-color-text-on-meeting: #ffffff;
+    --vo-color-meeting-text: #b0a4ff;
+    --vo-color-meeting-tint: #251e41;
+    --vo-color-success-text: #4cc77c;
+    --vo-color-success-bg: #18271e;
+    --vo-color-warning-text: #e8ac3a;
+    --vo-color-warning-bg: #2f2717;
+    --vo-color-danger-text: #f87171;
+    --vo-color-danger-bg: #311e1e;
+    --vo-color-danger-fill: #f87171;
+    --vo-color-text-on-danger: #0a0a0a;
+    --vo-color-presence-available: #3fc172;
+    --vo-color-presence-dnd: #f2616b;
+    --vo-color-presence-away: #f0b429;
+    --vo-color-presence-offline: #a1a1aa;
+    --vo-color-presence-meeting: #a79ff0;
+    --vo-color-focus-ring: #82aaff;
+    --vo-color-text-on-hover: var(--vo-color-text-default);
+    --vo-color-text-on-selected: var(--vo-color-text-default);
+    --vo-color-scrim: rgb(0 0 0 / 0.6);
+    --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.28);
+    --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.24), 0 4px 8px rgb(0 0 0 / 0.28);
+    --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.24), 0 8px 16px rgb(0 0 0 / 0.28);
+    --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.24), 0 32px 64px rgb(0 0 0 / 0.28);
+    /* the world set that goes with this theme: Evening */
+    --vo-map-tag-bg: rgb(27 32 48 / 0.94);
+    --vo-map-tag-border: #c3cad7;
+    --vo-map-tag-text: #f6f7f9;
+    --vo-map-tag-self-bg: #35d2c1;
+    --vo-map-tag-self-text: #04211e;
+    --vo-map-tag-self-border: #10131c;
+    --vo-map-tag-self-key: #10131c;
+    --vo-map-signal: #35d2c1;
+    --vo-map-signal-key: #10131c;
+    --vo-map-focus: #35d2c1;
+    --vo-map-outline-other: #c3cad7;
+    --vo-map-outline-meeting: #a79ff0;
+    --vo-map-mark-key: #f6f7f9;
+    --vo-map-mark-blank: #10131c;
+    --vo-map-door-frame-outer: #f6f7f9;
+    --vo-map-door-frame-inner: #10131c;
+    --vo-map-door-free: #4b566e;
+    --vo-map-door-soon: #a79ff0;
+    --vo-map-door-meeting: #6e4aed;
+    --vo-map-door-locked: #1b2030;
+    --vo-map-door-glyph: #f6f7f9;
+    --vo-map-ground: #141c2b;
+  }
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --vo-color-bg-page: #0a0a0a;
+  --vo-color-bg-chrome: #0e0e0e;
+  --vo-color-bg-chrome-hover: #1f1f23;
+  --vo-color-bg-chrome-pressed: #27272a;
+  --vo-color-border-chrome: #3a3a40;
+  --vo-color-bg-surface: #111111;
+  --vo-color-bg-raised: #18181b;
+  --vo-color-bg-subtle: #1f1f23;
+  --vo-color-bg-hover: #27272a;
+  --vo-color-bg-pressed: #303035;
+  --vo-color-bg-selected: #15213d;
+  --vo-color-text-default: #f5f5f5;
+  --vo-color-text-muted: #b4b4b8;
+  --vo-color-text-subtle: #909096;
+  --vo-color-text-disabled: #5f5f66;
+  --vo-color-border-hairline: #2a2a2e;
+  --vo-color-border-surface: #3a3a40;
+  --vo-color-border-control: #77777e;
+  --vo-color-action-primary: #2563eb;
+  --vo-color-action-primary-hover: #1d58d8;
+  --vo-color-action-primary-pressed: #1a4cc0;
+  --vo-color-action-primary-edge: #82aaff;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #82aaff;
+  --vo-color-action-strong: #f5f5f5;
+  --vo-color-text-on-strong: #18181b;
+  --vo-color-here-fill: #35d2c1;
+  --vo-color-text-on-here: #04211e;
+  --vo-color-here-text: #35d2c1;
+  --vo-color-here-tint: #17302d;
+  --vo-color-here-tint-chrome: #15312e;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #b0a4ff;
+  --vo-color-meeting-tint: #251e41;
+  --vo-color-success-text: #4cc77c;
+  --vo-color-success-bg: #18271e;
+  --vo-color-warning-text: #e8ac3a;
+  --vo-color-warning-bg: #2f2717;
+  --vo-color-danger-text: #f87171;
+  --vo-color-danger-bg: #311e1e;
+  --vo-color-danger-fill: #f87171;
+  --vo-color-text-on-danger: #0a0a0a;
+  --vo-color-presence-available: #3fc172;
+  --vo-color-presence-dnd: #f2616b;
+  --vo-color-presence-away: #f0b429;
+  --vo-color-presence-offline: #a1a1aa;
+  --vo-color-presence-meeting: #a79ff0;
+  --vo-color-focus-ring: #82aaff;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(0 0 0 / 0.6);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.28);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.24), 0 4px 8px rgb(0 0 0 / 0.28);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.24), 0 8px 16px rgb(0 0 0 / 0.28);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.24), 0 32px 64px rgb(0 0 0 / 0.28);
+  /* the world set that goes with this theme: Evening */
+  --vo-map-tag-bg: rgb(27 32 48 / 0.94);
+  --vo-map-tag-border: #c3cad7;
+  --vo-map-tag-text: #f6f7f9;
+  --vo-map-tag-self-bg: #35d2c1;
+  --vo-map-tag-self-text: #04211e;
+  --vo-map-tag-self-border: #10131c;
+  --vo-map-tag-self-key: #10131c;
+  --vo-map-signal: #35d2c1;
+  --vo-map-signal-key: #10131c;
+  --vo-map-focus: #35d2c1;
+  --vo-map-outline-other: #c3cad7;
+  --vo-map-outline-meeting: #a79ff0;
+  --vo-map-mark-key: #f6f7f9;
+  --vo-map-mark-blank: #10131c;
+  --vo-map-door-frame-outer: #f6f7f9;
+  --vo-map-door-frame-inner: #10131c;
+  --vo-map-door-free: #4b566e;
+  --vo-map-door-soon: #a79ff0;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #141c2b;
+}
+
+/* ---------- 4. Inside Teams, default theme (Teams' neutrals; world: Day) ---------- */
+[data-host='teams'] {
+  color-scheme: light;
+  --vo-color-bg-page: #f5f5f5;
+  --vo-color-bg-chrome: #ebebeb;
+  --vo-color-bg-chrome-hover: #e0e0e0;
+  --vo-color-bg-chrome-pressed: #d6d6d6;
+  --vo-color-border-chrome: #c7c7c7;
+  --vo-color-bg-surface: #ffffff;
+  --vo-color-bg-raised: #ffffff;
+  --vo-color-bg-subtle: #f5f5f5;
+  --vo-color-bg-hover: #f5f5f5;
+  --vo-color-bg-pressed: #e0e0e0;
+  --vo-color-bg-selected: #e9effd;
+  --vo-color-text-default: #242424;
+  --vo-color-text-muted: #424242;
+  --vo-color-text-subtle: #616161;
+  --vo-color-text-disabled: #bdbdbd;
+  --vo-color-border-hairline: #e0e0e0;
+  --vo-color-border-surface: #d1d1d1;
+  --vo-color-border-control: #616161;
+  --vo-color-action-primary: #225fe7;
+  --vo-color-action-primary-hover: #1b50cc;
+  --vo-color-action-primary-pressed: #1643ad;
+  --vo-color-action-primary-edge: #225fe7;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #1f58d6;
+  --vo-color-action-strong: #242424;
+  --vo-color-text-on-strong: #ffffff;
+  --vo-color-here-fill: #17807a;
+  --vo-color-text-on-here: #ffffff;
+  --vo-color-here-text: #17807a;
+  --vo-color-here-tint: #e3f0ef;
+  --vo-color-here-tint-chrome: #c9dad9;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #5b3ad6;
+  --vo-color-meeting-tint: #f0edfd;
+  --vo-color-success-text: #177a3c;
+  --vo-color-success-bg: #e3efe8;
+  --vo-color-warning-text: #8a5a00;
+  --vo-color-warning-bg: #efe8db;
+  --vo-color-danger-text: #c20d17;
+  --vo-color-danger-bg: #f9e7e8;
+  --vo-color-danger-fill: #ce0d18;
+  --vo-color-text-on-danger: #ffffff;
+  --vo-color-presence-available: #16923f;
+  --vo-color-presence-dnd: #d32535;
+  --vo-color-presence-away: #a86c00;
+  --vo-color-presence-offline: #616161;
+  --vo-color-presence-meeting: #6e4aed;
+  --vo-color-focus-ring: #000000;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(0 0 0 / 0.4);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.14);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.12), 0 4px 8px rgb(0 0 0 / 0.14);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.14);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.12), 0 32px 64px rgb(0 0 0 / 0.14);
+  /* the world set that goes with this theme: Day */
+  --vo-map-tag-bg: rgb(238 240 244 / 0.94);
+  --vo-map-tag-border: #4b566e;
+  --vo-map-tag-text: #1b2030;
+  --vo-map-tag-self-bg: #17807a;
+  --vo-map-tag-self-text: #ffffff;
+  --vo-map-tag-self-border: #1b2030;
+  --vo-map-tag-self-key: #f6f7f9;
+  --vo-map-signal: #17807a;
+  --vo-map-signal-key: #f6f7f9;
+  --vo-map-focus: #17807a;
+  --vo-map-outline-other: #4b566e;
+  --vo-map-outline-meeting: #6e4aed;
+  --vo-map-mark-key: #1b2030;
+  --vo-map-mark-blank: #f6f7f9;
+  --vo-map-door-frame-outer: #1b2030;
+  --vo-map-door-frame-inner: #f6f7f9;
+  --vo-map-door-free: #e2e6ed;
+  --vo-map-door-soon: #6e4aed;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #5b9dbd;
+}
+
+/* ---------- 5. Inside Teams, dark theme (Teams' neutrals; world: Evening) ---------- */
+[data-host='teams'][data-theme='dark'] {
+  color-scheme: dark;
+  --vo-color-bg-page: #1f1f1f;
+  --vo-color-bg-chrome: #1f1f1f;
+  --vo-color-bg-chrome-hover: #2e2e2e;
+  --vo-color-bg-chrome-pressed: #3d3d3d;
+  --vo-color-border-chrome: #525252;
+  --vo-color-bg-surface: #292929;
+  --vo-color-bg-raised: #2e2e2e;
+  --vo-color-bg-subtle: #333333;
+  --vo-color-bg-hover: #3d3d3d;
+  --vo-color-bg-pressed: #474747;
+  --vo-color-bg-selected: #283550;
+  --vo-color-text-default: #ffffff;
+  --vo-color-text-muted: #d6d6d6;
+  --vo-color-text-subtle: #adadad;
+  --vo-color-text-disabled: #5c5c5c;
+  --vo-color-border-hairline: #3d3d3d;
+  --vo-color-border-surface: #525252;
+  --vo-color-border-control: #adadad;
+  --vo-color-action-primary: #2563eb;
+  --vo-color-action-primary-hover: #1d58d8;
+  --vo-color-action-primary-pressed: #1a4cc0;
+  --vo-color-action-primary-edge: #8fb4ff;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #8fb4ff;
+  --vo-color-action-strong: #ffffff;
+  --vo-color-text-on-strong: #242424;
+  --vo-color-here-fill: #35d2c1;
+  --vo-color-text-on-here: #04211e;
+  --vo-color-here-text: #35d2c1;
+  --vo-color-here-tint: #2b4441;
+  --vo-color-here-tint-chrome: #233f3c;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #b8adff;
+  --vo-color-meeting-tint: #383054;
+  --vo-color-success-text: #54cf84;
+  --vo-color-success-bg: #2e3d34;
+  --vo-color-warning-text: #ecb244;
+  --vo-color-warning-bg: #443c2d;
+  --vo-color-danger-text: #ff8f8f;
+  --vo-color-danger-bg: #473737;
+  --vo-color-danger-fill: #ff8f8f;
+  --vo-color-text-on-danger: #0a0a0a;
+  --vo-color-presence-available: #3fc172;
+  --vo-color-presence-dnd: #f2616b;
+  --vo-color-presence-away: #f0b429;
+  --vo-color-presence-offline: #adadad;
+  --vo-color-presence-meeting: #b0a8f5;
+  --vo-color-focus-ring: #ffffff;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(0 0 0 / 0.5);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.28);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.24), 0 4px 8px rgb(0 0 0 / 0.28);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.24), 0 8px 16px rgb(0 0 0 / 0.28);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.24), 0 32px 64px rgb(0 0 0 / 0.28);
+  /* the world set that goes with this theme: Evening */
+  --vo-map-tag-bg: rgb(27 32 48 / 0.94);
+  --vo-map-tag-border: #c3cad7;
+  --vo-map-tag-text: #f6f7f9;
+  --vo-map-tag-self-bg: #35d2c1;
+  --vo-map-tag-self-text: #04211e;
+  --vo-map-tag-self-border: #10131c;
+  --vo-map-tag-self-key: #10131c;
+  --vo-map-signal: #35d2c1;
+  --vo-map-signal-key: #10131c;
+  --vo-map-focus: #35d2c1;
+  --vo-map-outline-other: #c3cad7;
+  --vo-map-outline-meeting: #a79ff0;
+  --vo-map-mark-key: #f6f7f9;
+  --vo-map-mark-blank: #10131c;
+  --vo-map-door-frame-outer: #f6f7f9;
+  --vo-map-door-frame-inner: #10131c;
+  --vo-map-door-free: #4b566e;
+  --vo-map-door-soon: #a79ff0;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #141c2b;
+}
+
+/* ---------- 6. High contrast, in the browser and inside Teams (world: Plan) ---------- */
+[data-theme='contrast'],
+[data-host='teams'][data-theme='contrast'] {
+  color-scheme: dark;
+  --vo-color-bg-page: #000000;
+  --vo-color-bg-chrome: #000000;
+  --vo-color-bg-chrome-hover: #1aebff;
+  --vo-color-bg-chrome-pressed: #1aebff;
+  --vo-color-border-chrome: #ffffff;
+  --vo-color-bg-surface: #000000;
+  --vo-color-bg-raised: #000000;
+  --vo-color-bg-subtle: #000000;
+  --vo-color-bg-hover: #1aebff;
+  --vo-color-bg-pressed: #1aebff;
+  --vo-color-bg-selected: #1aebff;
+  --vo-color-text-default: #ffffff;
+  --vo-color-text-muted: #ffffff;
+  --vo-color-text-subtle: #ffffff;
+  --vo-color-text-disabled: #3ff23f;
+  --vo-color-border-hairline: #ffffff;
+  --vo-color-border-surface: #ffffff;
+  --vo-color-border-control: #ffffff;
+  --vo-color-action-primary: #1aebff;
+  --vo-color-action-primary-hover: #ffff00;
+  --vo-color-action-primary-pressed: #ffff00;
+  --vo-color-action-primary-edge: #1aebff;
+  --vo-color-text-on-primary: #000000;
+  --vo-color-action-primary-text: #ffff00;
+  --vo-color-action-strong: #ffffff;
+  --vo-color-text-on-strong: #000000;
+  --vo-color-here-fill: #1aebff;
+  --vo-color-text-on-here: #000000;
+  --vo-color-here-text: #1aebff;
+  --vo-color-here-tint: #000000;
+  --vo-color-here-tint-chrome: #1aebff;
+  --vo-color-meeting-fill: #ffffff;
+  --vo-color-text-on-meeting: #000000;
+  --vo-color-meeting-text: #ffffff;
+  --vo-color-meeting-tint: #000000;
+  --vo-color-success-text: #3ff23f;
+  --vo-color-success-bg: #000000;
+  --vo-color-warning-text: #ffff00;
+  --vo-color-warning-bg: #000000;
+  --vo-color-danger-text: #ff9a80;
+  --vo-color-danger-bg: #000000;
+  --vo-color-danger-fill: #ff9a80;
+  --vo-color-text-on-danger: #000000;
+  --vo-color-presence-available: #3ff23f;
+  --vo-color-presence-dnd: #ff9a80;
+  --vo-color-presence-away: #ffff00;
+  --vo-color-presence-offline: #ffffff;
+  --vo-color-presence-meeting: #ffffff;
+  --vo-color-focus-ring: #ffff00;
+  --vo-color-text-on-hover: #000000;
+  --vo-color-text-on-selected: #000000;
+  --vo-color-scrim: rgb(0 0 0 / 0.8);
+  --vo-elevation-1: none;
+  --vo-elevation-2: none;
+  --vo-elevation-3: none;
+  --vo-elevation-4: none;
+  --vo-border-width-surface: 2px;
+  /* the world set that goes with this theme: Plan */
+  --vo-map-tag-bg: #000000;
+  --vo-map-tag-border: #ffffff;
+  --vo-map-tag-text: #ffffff;
+  --vo-map-tag-self-bg: #1aebff;
+  --vo-map-tag-self-text: #000000;
+  --vo-map-tag-self-border: #000000;
+  --vo-map-tag-self-key: #ffffff;
+  --vo-map-signal: #1aebff;
+  --vo-map-signal-key: #000000;
+  --vo-map-focus: #ffff00;
+  --vo-map-outline-other: #ffffff;
+  --vo-map-outline-meeting: #ffffff;
+  --vo-map-mark-key: #000000;
+  --vo-map-mark-blank: #000000;
+  --vo-map-door-frame-outer: #ffffff;
+  --vo-map-door-frame-inner: #000000;
+  --vo-map-door-free: #000000;
+  --vo-map-door-soon: #ffffff;
+  --vo-map-door-meeting: #ffffff;
+  --vo-map-door-locked: #ffffff;
+  --vo-map-door-glyph: #000000;
+  --vo-map-ground: #000000;
+}
+
+/* ---------- 7. A contrast theme of the operating system: its colours win ---------- */
+@media (forced-colors: active) {
+  :root {
+    --vo-color-bg-page: Canvas;
+    --vo-color-bg-chrome: Canvas;
+    --vo-color-bg-chrome-hover: Highlight;
+    --vo-color-bg-chrome-pressed: Highlight;
+    --vo-color-border-chrome: CanvasText;
+    --vo-color-bg-surface: Canvas;
+    --vo-color-bg-raised: Canvas;
+    --vo-color-bg-subtle: Canvas;
+    --vo-color-bg-hover: Highlight;
+    --vo-color-bg-pressed: Highlight;
+    --vo-color-bg-selected: Highlight;
+    --vo-color-text-default: CanvasText;
+    --vo-color-text-muted: CanvasText;
+    --vo-color-text-subtle: CanvasText;
+    --vo-color-text-disabled: GrayText;
+    --vo-color-text-on-hover: HighlightText;
+    --vo-color-text-on-selected: HighlightText;
+    --vo-color-border-hairline: CanvasText;
+    --vo-color-border-surface: CanvasText;
+    --vo-color-border-control: ButtonText;
+    --vo-color-action-primary: ButtonText;
+    --vo-color-action-primary-hover: Highlight;
+    --vo-color-action-primary-pressed: Highlight;
+    --vo-color-action-primary-edge: ButtonText;
+    --vo-color-text-on-primary: ButtonFace;
+    --vo-color-action-primary-text: LinkText;
+    --vo-color-focus-ring: Highlight;
+    --vo-elevation-1: none;
+    --vo-elevation-2: none;
+    --vo-elevation-3: none;
+    --vo-elevation-4: none;
+  }
+}

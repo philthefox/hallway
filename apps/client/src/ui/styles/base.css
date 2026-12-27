@@ -1,0 +1,40 @@
+/*
+ * The base of the interface: the page itself, and what a plain element looks like before a
+ * package dresses it. Every `.vo-*` block sets its own; these are the defaults underneath.
+ */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+/* No line height here: every `.vo-*` block sets its own `font`. */
+:root { font-family: var(--vo-font-ui); font-size: 14px; color: var(--vo-color-text-default); }
+body { background: var(--vo-color-bg-page); overflow: hidden; }
+
+/* On the page for a screen reader, not for the eye. */
+.vo-sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Signage: names of rooms and desks, times, keys. */
+.vo-mono { font: var(--vo-text-mono-body); letter-spacing: var(--vo-tracking-mono); font-variant-numeric: tabular-nums; }
+
+@keyframes vo-spin { to { transform: rotate(360deg); } }
+@keyframes vo-blink { 50% { opacity: 0.3; } }
+
+/* ---- plain elements ---- */
+h1, h2 { margin: 0 0 8px; font-size: 18px; }
+h3, h4 { margin: 0; font-size: inherit; }
+p { margin: 0 0 12px; line-height: 1.45; }
+a { color: var(--vo-color-action-primary-text); }
+small { display: block; color: var(--vo-color-text-muted); font-size: 12px; }
+button { display: inline-block; min-width: 24px; min-height: 24px; padding: 8px 14px; border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: inherit; text-align: center; text-decoration: none; cursor: pointer; }
+button:hover { border-color: var(--vo-color-here-fill); }
+button:disabled { opacity: 0.45; cursor: default; }
+input, select { min-width: 0; padding: 8px 12px; border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: inherit; }
+input::placeholder { color: var(--vo-color-text-muted); opacity: 1; }
+kbd { padding: 1px 6px; border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-bottom-width: var(--vo-border-width-strong); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-surface); font: inherit; font-size: 12px; }
+/* The focus of the keyboard is a line around the thing, in a colour that stands out on every surface of the theme. */
+:focus-visible { outline: var(--vo-border-width-focus) solid var(--vo-color-focus-ring); outline-offset: 2px; }
+input:focus, select:focus { outline: var(--vo-border-width-focus) solid var(--vo-color-focus-ring); outline-offset: 1px; }
+/* A dialog or a heading that takes the focus from the page itself, to be read out: no line for that. */
+[tabindex='-1']:focus { outline: none; }
+/* A finger, or a window as narrow as a sheet (the number of the map area): nothing to press is lower than this. */
+@media (pointer: coarse), (max-width: 639px) {
+  button, input, select { min-height: var(--vo-control-height-md); }
+}

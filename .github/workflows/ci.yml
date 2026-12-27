@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Nobody starts the desktop wrapper here, so the Electron binary is not fetched.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+# The browser tests (Playwright) are in e2e.yml and run when started by hand.
+
+jobs:
+  check:
+    name: Tenant-data check, type check, unit tests, map check
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The pnpm version comes from `packageManager` in package.json. Naming one here as well makes
+      # the action refuse to run when the two differ.
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      # Node 24 is what the README asks for and what deploy/Dockerfile runs. The server uses node:sqlite.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # No ids, addresses or names of a real deployment (scripts/check-no-tenant-data.mjs).
+      - run: pnpm check:tenant
+
+      - run: pnpm typecheck
+
+      - run: pnpm test
+
+      - run: pnpm map:check
+
+  image:
+    # The production image, built and started the way a hosting platform starts it: it has to answer /readyz. A start command that cannot
+    # find what it loads (as `--import tsx` once could not, in the pruned runtime stage) fails here, not in production.
+    name: Production image starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Build deploy/Dockerfile
+        run: docker build -f deploy/Dockerfile -t hallway-ci:${{ github.sha }} .
+
+      - name: Start it with production settings and ask /readyz
+        run: |
+          docker run -d --name hallway-ci -p 127.0.0.1:8787:8787 \
+            -e NODE_ENV=production -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e PUBLIC_URL=https://office.example.test -e TRUST_PROXY=1 \
+            hallway-ci:${{ github.sha }}
+          for i in $(seq 1 60); do
+            answer=$(curl -fsS -m 2 http://127.0.0.1:8787/readyz || true)
+            if [ "$answer" = '{"ok":true,"database":true}' ]; then echo "ready: $answer"; exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' hallway-ci)" != true ]; then break; fi
+            sleep 2
+          done
+          echo "the image did not become ready"
+          docker logs hallway-ci
+          exit 1
+
+      - name: Log of the container
+        if: always()
+        run: docker logs hallway-ci 2>&1 | tail -50 || true

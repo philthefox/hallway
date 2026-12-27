@@ -1,0 +1,14 @@
+{
+  "name": "@vo/map-tools",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "build-map": "tsx src/gather/import.ts",
+    "check-map": "tsx src/check.ts ../../maps/demo.layout.json && tsx src/check.ts ../../maps/fixtures/test-office.layout.json && tsx src/gather/import.ts --check"
+  },
+  "dependencies": {
+    "@vo/shared": "workspace:*"
+  }
+}

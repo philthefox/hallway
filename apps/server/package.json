@@ -1,0 +1,26 @@
+{
+  "name": "@vo/server",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --root ../.. apps/server/",
+    "backup": "tsx --env-file-if-exists=../../.env src/backup-cli.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.0",
+    "@fastify/static": "^11.0.0",
+    "@vo/shared": "workspace:*",
+    "fastify": "^5.2.0",
+    "jose": "^6.3.1",
+    "openid-client": "^6.9.1",
+    "tsx": "^4.23.16",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.0"
+  }
+}

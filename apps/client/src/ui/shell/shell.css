@@ -1,0 +1,82 @@
+/*
+ * The shell: the frame of the office and the places ("slots") the packages put their parts in.
+ * Build plan: 1.2 for the container, 1.3 for the tree, 3.1 for the slots.
+ */
+.vo-shell { position: relative; height: 100%; overflow: hidden; isolation: isolate; }
+
+/* The first stops of the keyboard: out of sight until one has the focus. */
+.vo-skip { position: absolute; inset: 0 auto auto 0; z-index: var(--vo-layer-skip); }
+.vo-skip-link { position: absolute; left: var(--vo-space-xs); top: -80px; min-height: 0; padding: 10px 14px; border: var(--vo-border-width-hairline) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); font: var(--vo-text-body-strong); box-shadow: var(--vo-elevation-3); }
+.vo-skip-link:focus-visible { top: var(--vo-space-xs); }
+
+/* The map area: the whole width of the app, always. Every breakpoint is a container query on it. */
+.vo-map { container: map / inline-size; position: relative; height: 100%; margin: 0; }
+/* The canvas host fills the map area and lies under all chrome. */
+.vo-stage { position: absolute; inset: 0; z-index: var(--vo-layer-map); }
+.vo-stage canvas { display: block; }
+/* The map takes the focus for its keys. The ring lies inside its edge: outside it would be cut off by the window. */
+.vo-stage:focus-visible { outline: var(--vo-border-width-strong) solid var(--vo-color-focus-ring); outline-offset: calc(-1 * var(--vo-border-width-strong)); }
+/* No map (no WebGL): what happened and the way to the list, where the map would be. */
+.vo-stage.is-failed { display: grid; place-items: center; padding: var(--vo-space-lg); background: var(--vo-color-bg-subtle); }
+.vo-stage-failed { width: min(var(--vo-state-width), 100%); display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-xs); padding: var(--vo-space-xl); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); box-shadow: var(--vo-elevation-3); font: var(--vo-text-body); }
+.vo-stage-failed > h2 { margin: 0; font: var(--vo-text-title); letter-spacing: var(--vo-tracking-title); }
+.vo-stage-failed > p { margin: 0 0 var(--vo-space-xs); color: var(--vo-color-text-muted); }
+/* Without a connection the map loses its colour, in three steps (plan 1.5). The class is set by the stage owner's `setDisconnected`. */
+.vo-map.is-disconnected .vo-stage canvas { filter: saturate(var(--vo-map-disconnected-saturation)); transition: filter var(--vo-duration-slow) steps(3, end); }
+
+/* All chrome lives in the layer. It takes no clicks itself: what is not chrome is the map. */
+.vo-layer { position: absolute; inset: 0; pointer-events: none; }
+.vo-layer > * { pointer-events: auto; }
+/*
+ * Above the dialogs, for what has to stay readable over them: the toasts and the connection banner,
+ * each in a strip of its own. Whether a container keeps what is in it below its neighbours depends
+ * on the browser, so these two do not rely on it: they stand after the dialogs, in a container of
+ * the same name and the same width as the map area. The strip has no height: nothing lies over the
+ * page but what stands in it (a box over everything would also hide the page from the contrast
+ * checks of the tests).
+ */
+.vo-top { container: map / inline-size; position: absolute; inset: 0 0 auto 0; height: 0; z-index: var(--vo-layer-toast); pointer-events: none; }
+/* The size-dependent tokens, set where a container query can set them. */
+@container map (max-width: 639px) {
+  .vo-layer, .vo-top > .vo-slot { --vo-gutter: 8px; --vo-chrome-height: 44px; --vo-target-min: 44px; --vo-control-height-sm: 36px; --vo-control-height-md: 40px; --vo-control-height-lg: 44px; }
+}
+
+/*
+ * The slots. Each is a positioned box, as large as what stands in it; the part of a package renders
+ * its own root with its own class and never positions itself against the window. A slot takes no
+ * clicks beside its content.
+ */
+.vo-slot { position: absolute; z-index: var(--vo-layer-chrome); pointer-events: none; min-width: 0; }
+.vo-slot > * { pointer-events: auto; }
+.vo-slot:empty { display: none; }
+.vo-slot-tl { top: var(--vo-gutter); left: var(--vo-gutter); }
+.vo-slot-tr { top: var(--vo-gutter); right: calc(var(--vo-gutter) + var(--vo-inset-right)); }
+/* The top row is `--vo-inset-top` high (64, plan 1.4). Toasts stand in its middle, the mode line directly below it. */
+/* Centred with margins, never with a transform: inside a transformed box `position: fixed` no longer means the window, and a popover of the kit would land elsewhere. */
+.vo-slot-tc { top: var(--vo-gutter); left: 0; right: var(--vo-inset-right, 0px); margin-inline: auto; width: min(var(--vo-toast-width), calc(100% - 2 * var(--vo-gutter))); display: flex; flex-direction: column; align-items: center; }
+.vo-slot-bt { top: calc(var(--vo-inset-top) + var(--vo-gutter)); left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 2 * var(--vo-gutter)); }
+/* The dock stands in the middle of what the pane leaves free, and keeps clear of the zoom control beside it (and of as much on its other side, to stay centred). */
+.vo-slot-b { bottom: var(--vo-gutter); left: 0; right: var(--vo-inset-right); margin-inline: auto; width: max-content; max-width: min(var(--vo-dock-max), calc(100% - var(--vo-inset-right) - 2 * var(--vo-gutter) - 2 * (var(--vo-chrome-height) + 2 * var(--vo-gutter)))); }
+.vo-slot-br { bottom: var(--vo-gutter); right: calc(var(--vo-gutter) + var(--vo-inset-right)); }
+.vo-slot-pane { top: 0; right: 0; bottom: 0; z-index: var(--vo-layer-pane); display: flex; }
+/* The origin of the map area, without a size: a hint places itself in px of the map area (`stage.screenOf`) and nothing covers the map. */
+.vo-slot-hint { top: 0; left: 0; width: 0; height: 0; z-index: var(--vo-layer-hint); }
+/* The connection banner: under the top row and in the middle of what the pane leaves free, so that it covers neither the search, the cluster nor the pane's header. The mode line and the toast move under it (ui/dock/dock.css). */
+.vo-slot-banner { top: calc(var(--vo-inset-top) + var(--vo-gutter)); left: 0; right: var(--vo-inset-right, 0px); margin-inline: auto; width: max-content; max-width: calc(100% - var(--vo-inset-right, 0px) - 2 * var(--vo-gutter)); }
+@container map (min-width: 1440px) {
+  .vo-slot-b { max-width: min(720px, calc(100% - var(--vo-inset-right) - 2 * var(--vo-gutter) - 2 * (var(--vo-chrome-height) + 2 * var(--vo-gutter)))); }
+}
+@container map (max-width: 639px) {
+  /* Narrow: toasts below the top row, the mode line directly above the dock, no zoom, the pane as a sheet from the bottom. */
+  .vo-slot-tc { top: calc(var(--vo-inset-top) + var(--vo-gutter)); right: 0; width: calc(100% - 2 * var(--vo-gutter)); }
+  .vo-slot-bt { top: auto; bottom: calc(var(--vo-inset-bottom) + var(--vo-gutter)); }
+  .vo-slot-b { right: 0; width: calc(100% - 2 * var(--vo-gutter)); max-width: none; }
+  .vo-slot-br { display: none; }
+  .vo-slot-pane { top: auto; left: 0; }
+}
+
+/* The connection banner: a kit banner that floats, so it gets the edge and the shadow of a raised surface. */
+.vo-connection { border-radius: var(--vo-radius-container); background: var(--vo-color-bg-raised); box-shadow: var(--vo-elevation-3); pointer-events: auto; }
+.vo-connection > .vo-banner { border-color: var(--vo-color-border-surface); }
+/* The wrapper has no width of its own: a skip link keeps to one line, so that it is as tall as one line and stays out of sight until it has the focus. */
+.vo-skip > * { white-space: nowrap; }

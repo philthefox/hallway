@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hallway: visual system preview (revision 2)</title>
+<style>
+/*
+ * Hallway: design tokens (revision 2).
+ * Source of truth for docs/architecture/03-rendering.md. Every pair used for text or for a mark is listed
+ * with its contrast ratio in that document (appendix A: chrome, appendix B: the map).
+ *
+ * Themes are chosen with two attributes on the root element:
+ *   data-theme = light | dark | contrast      (absent: follows the system, see the media query)
+ *   data-host  = teams                        (set when the page runs inside Microsoft Teams)
+ * Inside Teams only the neutrals, the focus ring and the scrim follow the host. The action colour
+ * stays Aya blue, teal stays "you", violet stays "a Teams meeting".
+ * Each chrome theme carries the map tokens of its world: light themes Day, dark themes Evening,
+ * contrast Plan (03-world-art.md).
+ * Order matters: the high-contrast block comes last so it wins inside Teams as well.
+ */
+
+/* ---------- 1. Fixed scales: the same in every theme ---------- */
+:root {
+  /* Type. The first family needs no download. The second is the signage voice (room names, times,
+     keys): Geist Mono, SIL Open Font License, self-hosted as one woff2; the fallbacks are installed
+     with every system we run on. */
+  --vo-font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --vo-font-mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Type ramp as `font` shorthands: weight size/line-height family. */
+  --vo-text-caption-xs: 600 10px/14px var(--vo-font-ui);
+  --vo-text-caption: 400 12px/16px var(--vo-font-ui);
+  --vo-text-caption-strong: 600 12px/16px var(--vo-font-ui);
+  --vo-text-body: 400 14px/20px var(--vo-font-ui);
+  --vo-text-body-strong: 600 14px/20px var(--vo-font-ui);
+  --vo-text-subtitle: 600 16px/22px var(--vo-font-ui);
+  --vo-text-title: 600 20px/28px var(--vo-font-ui);
+  --vo-text-display: 600 24px/32px var(--vo-font-ui);
+  --vo-text-mono-caption: 500 11px/16px var(--vo-font-mono);
+  --vo-text-mono-body: 600 13px/20px var(--vo-font-mono);
+  --vo-tracking-title: -0.01em;
+  --vo-tracking-mono: 0.02em;
+
+  /* Spacing: a 4 px grid with the 2, 6 and 10 px nudges both parents have (Aya's ladder names). */
+  --vo-space-4xs: 2px;
+  --vo-space-3xs: 4px;
+  --vo-space-2xs: 6px;
+  --vo-space-xs: 8px;
+  --vo-space-sm: 10px;
+  --vo-space-md: 12px;
+  --vo-space-lg: 16px;
+  --vo-space-xl: 20px;
+  --vo-space-2xl: 24px;
+  --vo-space-3xl: 32px;
+  --vo-space-4xl: 40px;
+  --vo-space-5xl: 48px;
+
+  /* Sizes */
+  --vo-control-height-sm: 28px;
+  --vo-control-height-md: 32px;
+  --vo-control-height-lg: 40px;
+  --vo-target-min: 24px;
+  --vo-icon-sm: 16px;
+  --vo-icon-md: 20px;
+  --vo-icon-lg: 24px;
+  --vo-icon-stroke: 1.5px;
+  --vo-pixel: 2px;
+  --vo-mark: 10px; /* 5 x 5 cells of 2 px: marks inside tags, on portraits, in rows */
+  --vo-mark-lg: 14px; /* 7 x 7 cells of 2 px: marks in plates, labels and list headers */
+  --vo-portrait-xs: 16px;
+  --vo-portrait-sm: 32px;
+  --vo-portrait-md: 48px;
+  --vo-portrait-lg: 96px;
+  --vo-tag-height: 20px;
+  --vo-row-compact: 32px;
+  --vo-row-1: 40px;
+  --vo-row-2: 48px;
+  --vo-row-3: 64px;
+  --vo-chrome-height: 40px;
+  --vo-dock-lower: 56px;
+  --vo-dock-upper: 64px;
+  --vo-dock-max: 640px;
+  --vo-pane-width: 320px;
+  --vo-pane-width-booking: 440px;
+  --vo-pane-width-wide: 360px;
+  --vo-popover-width: 296px;
+  --vo-callout-width: 280px;
+  --vo-dock-upper-narrow: 100px;
+  --vo-pile-overlap: 8px;
+  --vo-toast-width: 400px;
+  --vo-palette-width: 560px;
+  --vo-state-width: 400px;
+  --vo-dialog-width-sm: 400px;
+  --vo-dialog-width-md: 560px;
+  --vo-gutter: 12px;
+
+  /* Radii: Aya's names with Aya's values. */
+  --vo-radius-tag: 4px;
+  --vo-radius-control-sm: 6px;
+  --vo-radius-control: 8px;
+  --vo-radius-container: 10px;
+  --vo-radius-overlay: 14px;
+  --vo-radius-surface: 16px;
+  --vo-radius-pill: 9999px;
+
+  /* Borders */
+  --vo-border-width-hairline: 1px;
+  --vo-border-width-surface: 1px;
+  --vo-border-width-strong: 2px;
+  --vo-border-width-focus: 2px;
+
+  /* Motion. Chrome eases; things that belong to the world move in steps. */
+  --vo-duration-instant: 50ms;
+  --vo-duration-faster: 100ms;
+  --vo-duration-fast: 150ms;
+  --vo-duration-normal: 200ms;
+  --vo-duration-slow: 300ms;
+  --vo-duration-slower: 500ms;
+  --vo-duration-camera: 1200ms;
+  --vo-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --vo-easing-enter: cubic-bezier(0, 0, 0, 1);
+  --vo-easing-exit: cubic-bezier(0.3, 0, 1, 1);
+  --vo-easing-linear: linear;
+  --vo-easing-pixel: steps(4, end);
+
+  /* Layers */
+  --vo-layer-map: 0;
+  --vo-layer-map-overlay: 10;
+  --vo-layer-chrome: 20;
+  --vo-layer-pane: 30;
+  --vo-layer-popover: 50;
+  --vo-layer-hint: 60;
+  --vo-layer-modal: 80;
+  --vo-layer-toast: 90;
+  --vo-layer-tooltip: 100;
+  --vo-layer-skip: 110;
+
+  /* The map without a connection: one filter on the canvas element, reached in three steps. */
+  --vo-map-disconnected-saturation: 0.25;
+}
+
+/* Composed effects. Declared wherever a theme is named, so they resolve against that theme. */
+:root,
+[data-theme],
+[data-host] {
+  --vo-focus-shadow: 0 0 0 2px var(--vo-color-bg-surface), 0 0 0 4px var(--vo-color-focus-ring);
+  --vo-focus-shadow-inset: inset 0 0 0 2px var(--vo-color-focus-ring);
+  /* The one recipe for chrome that floats on the map at rest: search, overview, dock, zoom, mode line. */
+  --vo-chrome-border: var(--vo-border-width-surface) solid var(--vo-color-border-chrome);
+  --vo-chrome-shadow: var(--vo-elevation-1);
+}
+
+/* Fingers need more room than a pointer. */
+@media (pointer: coarse) {
+  :root {
+    --vo-control-height-sm: 36px;
+    --vo-control-height-md: 40px;
+    --vo-control-height-lg: 44px;
+    --vo-chrome-height: 44px;
+    --vo-target-min: 44px;
+  }
+}
+
+/*
+ * Breakpoints are container queries on the map area (container-name: map), not on the window:
+ *   below 640: pane is a bottom sheet, dock shows icons, zoom hidden
+ *   640 to 1023: pane overlays from the right
+ *   from 1024: pane stands beside the map (the camera shifts; the canvas is not resized)
+ *   from 1440: pane 360 px, dock up to 720 px
+ *   820: settings split into navigation and content
+ * Custom properties cannot be used inside a query, so the numbers live here and in 01, section 3.4.
+ */
+@container map (max-width: 639px) {
+  :root {
+    --vo-gutter: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --vo-duration-instant: 0.01ms;
+    --vo-duration-faster: 0.01ms;
+    --vo-duration-fast: 0.01ms;
+    --vo-duration-normal: 0.01ms;
+    --vo-duration-slow: 0.01ms;
+    --vo-duration-slower: 0.01ms;
+    --vo-duration-camera: 0.01ms;
+    --vo-easing-pixel: steps(1, end);
+  }
+}
+
+/* ---------- 2. Light (browser; Aya's palette; world: Day) ---------- */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --vo-color-bg-page: #f7f8f9;
+  --vo-color-bg-chrome: #e9e9ed;
+  --vo-color-bg-chrome-hover: #dfdfe4;
+  --vo-color-bg-chrome-pressed: #d4d4d8;
+  --vo-color-border-chrome: #c4c4cc;
+  --vo-color-bg-surface: #ffffff;
+  --vo-color-bg-raised: #ffffff;
+  --vo-color-bg-subtle: #f1f1f3;
+  --vo-color-bg-hover: #f1f1f3;
+  --vo-color-bg-pressed: #e9e9ed;
+  --vo-color-bg-selected: #e9effd;
+  --vo-color-text-default: #18181b;
+  --vo-color-text-muted: #4f4f52;
+  --vo-color-text-subtle: #66666b;
+  --vo-color-text-disabled: #a1a1aa;
+  --vo-color-border-hairline: #e4e4e7;
+  --vo-color-border-surface: #d4d4d8;
+  --vo-color-border-control: #85858b;
+  --vo-color-action-primary: #225fe7;
+  --vo-color-action-primary-hover: #1b50cc;
+  --vo-color-action-primary-pressed: #1643ad;
+  --vo-color-action-primary-edge: #225fe7;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #1f58d6;
+  --vo-color-action-strong: #18181b;
+  --vo-color-text-on-strong: #ffffff;
+  --vo-color-here-fill: #17807a;
+  --vo-color-text-on-here: #ffffff;
+  --vo-color-here-text: #17807a;
+  --vo-color-here-tint: #e3f0ef;
+  --vo-color-here-tint-chrome: #c7d8db;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #5b3ad6;
+  --vo-color-meeting-tint: #f0edfd;
+  --vo-color-success-text: #177a3c;
+  --vo-color-success-bg: #e3efe8;
+  --vo-color-warning-text: #8a5a00;
+  --vo-color-warning-bg: #efe8db;
+  --vo-color-danger-text: #c20d17;
+  --vo-color-danger-bg: #f9e7e8;
+  --vo-color-danger-fill: #ce0d18;
+  --vo-color-text-on-danger: #ffffff;
+  --vo-color-presence-available: #16923f;
+  --vo-color-presence-dnd: #d32535;
+  --vo-color-presence-away: #a86c00;
+  --vo-color-presence-offline: #6b6b70;
+  --vo-color-presence-meeting: #6e4aed;
+  --vo-color-focus-ring: #225fe7;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(24 24 27 / 0.4);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.14);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.12), 0 4px 8px rgb(0 0 0 / 0.14);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.14);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.12), 0 32px 64px rgb(0 0 0 / 0.14);
+  /* the world set that goes with this theme: Day */
+  --vo-map-tag-bg: rgb(238 240 244 / 0.94);
+  --vo-map-tag-border: #4b566e;
+  --vo-map-tag-text: #1b2030;
+  --vo-map-tag-self-bg: #17807a;
+  --vo-map-tag-self-text: #ffffff;
+  --vo-map-tag-self-border: #1b2030;
+  --vo-map-tag-self-key: #f6f7f9;
+  --vo-map-signal: #17807a;
+  --vo-map-signal-key: #f6f7f9;
+  --vo-map-focus: #17807a;
+  --vo-map-outline-other: #4b566e;
+  --vo-map-outline-meeting: #6e4aed;
+  --vo-map-mark-key: #1b2030;
+  --vo-map-mark-blank: #f6f7f9;
+  --vo-map-door-frame-outer: #1b2030;
+  --vo-map-door-frame-inner: #f6f7f9;
+  --vo-map-door-free: #e2e6ed;
+  --vo-map-door-soon: #6e4aed;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #5b9dbd;
+}
+
+/* ---------- 3. Dark (browser; Aya's palette; world: Evening) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):not([data-host]) {
+    color-scheme: dark;
+    --vo-color-bg-page: #0a0a0a;
+    --vo-color-bg-chrome: #0e0e0e;
+    --vo-color-bg-chrome-hover: #1f1f23;
+    --vo-color-bg-chrome-pressed: #27272a;
+    --vo-color-border-chrome: #3a3a40;
+    --vo-color-bg-surface: #111111;
+    --vo-color-bg-raised: #18181b;
+    --vo-color-bg-subtle: #1f1f23;
+    --vo-color-bg-hover: #27272a;
+    --vo-color-bg-pressed: #303035;
+    --vo-color-bg-selected: #15213d;
+    --vo-color-text-default: #f5f5f5;
+    --vo-color-text-muted: #b4b4b8;
+    --vo-color-text-subtle: #909096;
+    --vo-color-text-disabled: #5f5f66;
+    --vo-color-border-hairline: #2a2a2e;
+    --vo-color-border-surface: #3a3a40;
+    --vo-color-border-control: #77777e;
+    --vo-color-action-primary: #2563eb;
+    --vo-color-action-primary-hover: #1d58d8;
+    --vo-color-action-primary-pressed: #1a4cc0;
+    --vo-color-action-primary-edge: #82aaff;
+    --vo-color-text-on-primary: #ffffff;
+    --vo-color-action-primary-text: #82aaff;
+    --vo-color-action-strong: #f5f5f5;
+    --vo-color-text-on-strong: #18181b;
+    --vo-color-here-fill: #35d2c1;
+    --vo-color-text-on-here: #04211e;
+    --vo-color-here-text: #35d2c1;
+    --vo-color-here-tint: #17302d;
+    --vo-color-here-tint-chrome: #15312e;
+    --vo-color-meeting-fill: #6e4aed;
+    --vo-color-text-on-meeting: #ffffff;
+    --vo-color-meeting-text: #b0a4ff;
+    --vo-color-meeting-tint: #251e41;
+    --vo-color-success-text: #4cc77c;
+    --vo-color-success-bg: #18271e;
+    --vo-color-warning-text: #e8ac3a;
+    --vo-color-warning-bg: #2f2717;
+    --vo-color-danger-text: #f87171;
+    --vo-color-danger-bg: #311e1e;
+    --vo-color-danger-fill: #f87171;
+    --vo-color-text-on-danger: #0a0a0a;
+    --vo-color-presence-available: #3fc172;
+    --vo-color-presence-dnd: #f2616b;
+    --vo-color-presence-away: #f0b429;
+    --vo-color-presence-offline: #a1a1aa;
+    --vo-color-presence-meeting: #a79ff0;
+    --vo-color-focus-ring: #82aaff;
+    --vo-color-text-on-hover: var(--vo-color-text-default);
+    --vo-color-text-on-selected: var(--vo-color-text-default);
+    --vo-color-scrim: rgb(0 0 0 / 0.6);
+    --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.28);
+    --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.24), 0 4px 8px rgb(0 0 0 / 0.28);
+    --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.24), 0 8px 16px rgb(0 0 0 / 0.28);
+    --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.24), 0 32px 64px rgb(0 0 0 / 0.28);
+    /* the world set that goes with this theme: Evening */
+    --vo-map-tag-bg: rgb(27 32 48 / 0.94);
+    --vo-map-tag-border: #c3cad7;
+    --vo-map-tag-text: #f6f7f9;
+    --vo-map-tag-self-bg: #35d2c1;
+    --vo-map-tag-self-text: #04211e;
+    --vo-map-tag-self-border: #10131c;
+    --vo-map-tag-self-key: #10131c;
+    --vo-map-signal: #35d2c1;
+    --vo-map-signal-key: #10131c;
+    --vo-map-focus: #35d2c1;
+    --vo-map-outline-other: #c3cad7;
+    --vo-map-outline-meeting: #a79ff0;
+    --vo-map-mark-key: #f6f7f9;
+    --vo-map-mark-blank: #10131c;
+    --vo-map-door-frame-outer: #f6f7f9;
+    --vo-map-door-frame-inner: #10131c;
+    --vo-map-door-free: #4b566e;
+    --vo-map-door-soon: #a79ff0;
+    --vo-map-door-meeting: #6e4aed;
+    --vo-map-door-locked: #1b2030;
+    --vo-map-door-glyph: #f6f7f9;
+    --vo-map-ground: #141c2b;
+  }
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --vo-color-bg-page: #0a0a0a;
+  --vo-color-bg-chrome: #0e0e0e;
+  --vo-color-bg-chrome-hover: #1f1f23;
+  --vo-color-bg-chrome-pressed: #27272a;
+  --vo-color-border-chrome: #3a3a40;
+  --vo-color-bg-surface: #111111;
+  --vo-color-bg-raised: #18181b;
+  --vo-color-bg-subtle: #1f1f23;
+  --vo-color-bg-hover: #27272a;
+  --vo-color-bg-pressed: #303035;
+  --vo-color-bg-selected: #15213d;
+  --vo-color-text-default: #f5f5f5;
+  --vo-color-text-muted: #b4b4b8;
+  --vo-color-text-subtle: #909096;
+  --vo-color-text-disabled: #5f5f66;
+  --vo-color-border-hairline: #2a2a2e;
+  --vo-color-border-surface: #3a3a40;
+  --vo-color-border-control: #77777e;
+  --vo-color-action-primary: #2563eb;
+  --vo-color-action-primary-hover: #1d58d8;
+  --vo-color-action-primary-pressed: #1a4cc0;
+  --vo-color-action-primary-edge: #82aaff;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #82aaff;
+  --vo-color-action-strong: #f5f5f5;
+  --vo-color-text-on-strong: #18181b;
+  --vo-color-here-fill: #35d2c1;
+  --vo-color-text-on-here: #04211e;
+  --vo-color-here-text: #35d2c1;
+  --vo-color-here-tint: #17302d;
+  --vo-color-here-tint-chrome: #15312e;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #b0a4ff;
+  --vo-color-meeting-tint: #251e41;
+  --vo-color-success-text: #4cc77c;
+  --vo-color-success-bg: #18271e;
+  --vo-color-warning-text: #e8ac3a;
+  --vo-color-warning-bg: #2f2717;
+  --vo-color-danger-text: #f87171;
+  --vo-color-danger-bg: #311e1e;
+  --vo-color-danger-fill: #f87171;
+  --vo-color-text-on-danger: #0a0a0a;
+  --vo-color-presence-available: #3fc172;
+  --vo-color-presence-dnd: #f2616b;
+  --vo-color-presence-away: #f0b429;
+  --vo-color-presence-offline: #a1a1aa;
+  --vo-color-presence-meeting: #a79ff0;
+  --vo-color-focus-ring: #82aaff;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(0 0 0 / 0.6);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.28);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.24), 0 4px 8px rgb(0 0 0 / 0.28);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.24), 0 8px 16px rgb(0 0 0 / 0.28);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.24), 0 32px 64px rgb(0 0 0 / 0.28);
+  /* the world set that goes with this theme: Evening */
+  --vo-map-tag-bg: rgb(27 32 48 / 0.94);
+  --vo-map-tag-border: #c3cad7;
+  --vo-map-tag-text: #f6f7f9;
+  --vo-map-tag-self-bg: #35d2c1;
+  --vo-map-tag-self-text: #04211e;
+  --vo-map-tag-self-border: #10131c;
+  --vo-map-tag-self-key: #10131c;
+  --vo-map-signal: #35d2c1;
+  --vo-map-signal-key: #10131c;
+  --vo-map-focus: #35d2c1;
+  --vo-map-outline-other: #c3cad7;
+  --vo-map-outline-meeting: #a79ff0;
+  --vo-map-mark-key: #f6f7f9;
+  --vo-map-mark-blank: #10131c;
+  --vo-map-door-frame-outer: #f6f7f9;
+  --vo-map-door-frame-inner: #10131c;
+  --vo-map-door-free: #4b566e;
+  --vo-map-door-soon: #a79ff0;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #141c2b;
+}
+
+/* ---------- 4. Inside Teams, default theme (Teams' neutrals; world: Day) ---------- */
+[data-host='teams'] {
+  color-scheme: light;
+  --vo-color-bg-page: #f5f5f5;
+  --vo-color-bg-chrome: #ebebeb;
+  --vo-color-bg-chrome-hover: #e0e0e0;
+  --vo-color-bg-chrome-pressed: #d6d6d6;
+  --vo-color-border-chrome: #c7c7c7;
+  --vo-color-bg-surface: #ffffff;
+  --vo-color-bg-raised: #ffffff;
+  --vo-color-bg-subtle: #f5f5f5;
+  --vo-color-bg-hover: #f5f5f5;
+  --vo-color-bg-pressed: #e0e0e0;
+  --vo-color-bg-selected: #e9effd;
+  --vo-color-text-default: #242424;
+  --vo-color-text-muted: #424242;
+  --vo-color-text-subtle: #616161;
+  --vo-color-text-disabled: #bdbdbd;
+  --vo-color-border-hairline: #e0e0e0;
+  --vo-color-border-surface: #d1d1d1;
+  --vo-color-border-control: #616161;
+  --vo-color-action-primary: #225fe7;
+  --vo-color-action-primary-hover: #1b50cc;
+  --vo-color-action-primary-pressed: #1643ad;
+  --vo-color-action-primary-edge: #225fe7;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #1f58d6;
+  --vo-color-action-strong: #242424;
+  --vo-color-text-on-strong: #ffffff;
+  --vo-color-here-fill: #17807a;
+  --vo-color-text-on-here: #ffffff;
+  --vo-color-here-text: #17807a;
+  --vo-color-here-tint: #e3f0ef;
+  --vo-color-here-tint-chrome: #c9dad9;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #5b3ad6;
+  --vo-color-meeting-tint: #f0edfd;
+  --vo-color-success-text: #177a3c;
+  --vo-color-success-bg: #e3efe8;
+  --vo-color-warning-text: #8a5a00;
+  --vo-color-warning-bg: #efe8db;
+  --vo-color-danger-text: #c20d17;
+  --vo-color-danger-bg: #f9e7e8;
+  --vo-color-danger-fill: #ce0d18;
+  --vo-color-text-on-danger: #ffffff;
+  --vo-color-presence-available: #16923f;
+  --vo-color-presence-dnd: #d32535;
+  --vo-color-presence-away: #a86c00;
+  --vo-color-presence-offline: #616161;
+  --vo-color-presence-meeting: #6e4aed;
+  --vo-color-focus-ring: #000000;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(0 0 0 / 0.4);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.12), 0 2px 4px rgb(0 0 0 / 0.14);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.12), 0 4px 8px rgb(0 0 0 / 0.14);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.12), 0 8px 16px rgb(0 0 0 / 0.14);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.12), 0 32px 64px rgb(0 0 0 / 0.14);
+  /* the world set that goes with this theme: Day */
+  --vo-map-tag-bg: rgb(238 240 244 / 0.94);
+  --vo-map-tag-border: #4b566e;
+  --vo-map-tag-text: #1b2030;
+  --vo-map-tag-self-bg: #17807a;
+  --vo-map-tag-self-text: #ffffff;
+  --vo-map-tag-self-border: #1b2030;
+  --vo-map-tag-self-key: #f6f7f9;
+  --vo-map-signal: #17807a;
+  --vo-map-signal-key: #f6f7f9;
+  --vo-map-focus: #17807a;
+  --vo-map-outline-other: #4b566e;
+  --vo-map-outline-meeting: #6e4aed;
+  --vo-map-mark-key: #1b2030;
+  --vo-map-mark-blank: #f6f7f9;
+  --vo-map-door-frame-outer: #1b2030;
+  --vo-map-door-frame-inner: #f6f7f9;
+  --vo-map-door-free: #e2e6ed;
+  --vo-map-door-soon: #6e4aed;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #5b9dbd;
+}
+
+/* ---------- 5. Inside Teams, dark theme (Teams' neutrals; world: Evening) ---------- */
+[data-host='teams'][data-theme='dark'] {
+  color-scheme: dark;
+  --vo-color-bg-page: #1f1f1f;
+  --vo-color-bg-chrome: #1f1f1f;
+  --vo-color-bg-chrome-hover: #2e2e2e;
+  --vo-color-bg-chrome-pressed: #3d3d3d;
+  --vo-color-border-chrome: #525252;
+  --vo-color-bg-surface: #292929;
+  --vo-color-bg-raised: #2e2e2e;
+  --vo-color-bg-subtle: #333333;
+  --vo-color-bg-hover: #3d3d3d;
+  --vo-color-bg-pressed: #474747;
+  --vo-color-bg-selected: #283550;
+  --vo-color-text-default: #ffffff;
+  --vo-color-text-muted: #d6d6d6;
+  --vo-color-text-subtle: #adadad;
+  --vo-color-text-disabled: #5c5c5c;
+  --vo-color-border-hairline: #3d3d3d;
+  --vo-color-border-surface: #525252;
+  --vo-color-border-control: #adadad;
+  --vo-color-action-primary: #2563eb;
+  --vo-color-action-primary-hover: #1d58d8;
+  --vo-color-action-primary-pressed: #1a4cc0;
+  --vo-color-action-primary-edge: #8fb4ff;
+  --vo-color-text-on-primary: #ffffff;
+  --vo-color-action-primary-text: #8fb4ff;
+  --vo-color-action-strong: #ffffff;
+  --vo-color-text-on-strong: #242424;
+  --vo-color-here-fill: #35d2c1;
+  --vo-color-text-on-here: #04211e;
+  --vo-color-here-text: #35d2c1;
+  --vo-color-here-tint: #2b4441;
+  --vo-color-here-tint-chrome: #233f3c;
+  --vo-color-meeting-fill: #6e4aed;
+  --vo-color-text-on-meeting: #ffffff;
+  --vo-color-meeting-text: #b8adff;
+  --vo-color-meeting-tint: #383054;
+  --vo-color-success-text: #54cf84;
+  --vo-color-success-bg: #2e3d34;
+  --vo-color-warning-text: #ecb244;
+  --vo-color-warning-bg: #443c2d;
+  --vo-color-danger-text: #ff8f8f;
+  --vo-color-danger-bg: #473737;
+  --vo-color-danger-fill: #ff8f8f;
+  --vo-color-text-on-danger: #0a0a0a;
+  --vo-color-presence-available: #3fc172;
+  --vo-color-presence-dnd: #f2616b;
+  --vo-color-presence-away: #f0b429;
+  --vo-color-presence-offline: #adadad;
+  --vo-color-presence-meeting: #b0a8f5;
+  --vo-color-focus-ring: #ffffff;
+  --vo-color-text-on-hover: var(--vo-color-text-default);
+  --vo-color-text-on-selected: var(--vo-color-text-default);
+  --vo-color-scrim: rgb(0 0 0 / 0.5);
+  --vo-elevation-1: 0 0 2px rgb(0 0 0 / 0.24), 0 2px 4px rgb(0 0 0 / 0.28);
+  --vo-elevation-2: 0 0 2px rgb(0 0 0 / 0.24), 0 4px 8px rgb(0 0 0 / 0.28);
+  --vo-elevation-3: 0 0 2px rgb(0 0 0 / 0.24), 0 8px 16px rgb(0 0 0 / 0.28);
+  --vo-elevation-4: 0 0 8px rgb(0 0 0 / 0.24), 0 32px 64px rgb(0 0 0 / 0.28);
+  /* the world set that goes with this theme: Evening */
+  --vo-map-tag-bg: rgb(27 32 48 / 0.94);
+  --vo-map-tag-border: #c3cad7;
+  --vo-map-tag-text: #f6f7f9;
+  --vo-map-tag-self-bg: #35d2c1;
+  --vo-map-tag-self-text: #04211e;
+  --vo-map-tag-self-border: #10131c;
+  --vo-map-tag-self-key: #10131c;
+  --vo-map-signal: #35d2c1;
+  --vo-map-signal-key: #10131c;
+  --vo-map-focus: #35d2c1;
+  --vo-map-outline-other: #c3cad7;
+  --vo-map-outline-meeting: #a79ff0;
+  --vo-map-mark-key: #f6f7f9;
+  --vo-map-mark-blank: #10131c;
+  --vo-map-door-frame-outer: #f6f7f9;
+  --vo-map-door-frame-inner: #10131c;
+  --vo-map-door-free: #4b566e;
+  --vo-map-door-soon: #a79ff0;
+  --vo-map-door-meeting: #6e4aed;
+  --vo-map-door-locked: #1b2030;
+  --vo-map-door-glyph: #f6f7f9;
+  --vo-map-ground: #141c2b;
+}
+
+/* ---------- 6. High contrast, in the browser and inside Teams (world: Plan) ---------- */
+[data-theme='contrast'],
+[data-host='teams'][data-theme='contrast'] {
+  color-scheme: dark;
+  --vo-color-bg-page: #000000;
+  --vo-color-bg-chrome: #000000;
+  --vo-color-bg-chrome-hover: #1aebff;
+  --vo-color-bg-chrome-pressed: #1aebff;
+  --vo-color-border-chrome: #ffffff;
+  --vo-color-bg-surface: #000000;
+  --vo-color-bg-raised: #000000;
+  --vo-color-bg-subtle: #000000;
+  --vo-color-bg-hover: #1aebff;
+  --vo-color-bg-pressed: #1aebff;
+  --vo-color-bg-selected: #1aebff;
+  --vo-color-text-default: #ffffff;
+  --vo-color-text-muted: #ffffff;
+  --vo-color-text-subtle: #ffffff;
+  --vo-color-text-disabled: #3ff23f;
+  --vo-color-border-hairline: #ffffff;
+  --vo-color-border-surface: #ffffff;
+  --vo-color-border-control: #ffffff;
+  --vo-color-action-primary: #1aebff;
+  --vo-color-action-primary-hover: #ffff00;
+  --vo-color-action-primary-pressed: #ffff00;
+  --vo-color-action-primary-edge: #1aebff;
+  --vo-color-text-on-primary: #000000;
+  --vo-color-action-primary-text: #ffff00;
+  --vo-color-action-strong: #ffffff;
+  --vo-color-text-on-strong: #000000;
+  --vo-color-here-fill: #1aebff;
+  --vo-color-text-on-here: #000000;
+  --vo-color-here-text: #1aebff;
+  --vo-color-here-tint: #000000;
+  --vo-color-here-tint-chrome: #1aebff;
+  --vo-color-meeting-fill: #ffffff;
+  --vo-color-text-on-meeting: #000000;
+  --vo-color-meeting-text: #ffffff;
+  --vo-color-meeting-tint: #000000;
+  --vo-color-success-text: #3ff23f;
+  --vo-color-success-bg: #000000;
+  --vo-color-warning-text: #ffff00;
+  --vo-color-warning-bg: #000000;
+  --vo-color-danger-text: #ff9a80;
+  --vo-color-danger-bg: #000000;
+  --vo-color-danger-fill: #ff9a80;
+  --vo-color-text-on-danger: #000000;
+  --vo-color-presence-available: #3ff23f;
+  --vo-color-presence-dnd: #ff9a80;
+  --vo-color-presence-away: #ffff00;
+  --vo-color-presence-offline: #ffffff;
+  --vo-color-presence-meeting: #ffffff;
+  --vo-color-focus-ring: #ffff00;
+  --vo-color-text-on-hover: #000000;
+  --vo-color-text-on-selected: #000000;
+  --vo-color-scrim: rgb(0 0 0 / 0.8);
+  --vo-elevation-1: none;
+  --vo-elevation-2: none;
+  --vo-elevation-3: none;
+  --vo-elevation-4: none;
+  --vo-border-width-surface: 2px;
+  /* the world set that goes with this theme: Plan */
+  --vo-map-tag-bg: #000000;
+  --vo-map-tag-border: #ffffff;
+  --vo-map-tag-text: #ffffff;
+  --vo-map-tag-self-bg: #1aebff;
+  --vo-map-tag-self-text: #000000;
+  --vo-map-tag-self-border: #000000;
+  --vo-map-tag-self-key: #ffffff;
+  --vo-map-signal: #1aebff;
+  --vo-map-signal-key: #000000;
+  --vo-map-focus: #ffff00;
+  --vo-map-outline-other: #ffffff;
+  --vo-map-outline-meeting: #ffffff;
+  --vo-map-mark-key: #000000;
+  --vo-map-mark-blank: #000000;
+  --vo-map-door-frame-outer: #ffffff;
+  --vo-map-door-frame-inner: #000000;
+  --vo-map-door-free: #000000;
+  --vo-map-door-soon: #ffffff;
+  --vo-map-door-meeting: #ffffff;
+  --vo-map-door-locked: #ffffff;
+  --vo-map-door-glyph: #000000;
+  --vo-map-ground: #000000;
+}
+
+/* ---------- 7. A contrast theme of the operating system: its colours win ---------- */
+@media (forced-colors: active) {
+  :root {
+    --vo-color-bg-page: Canvas;
+    --vo-color-bg-chrome: Canvas;
+    --vo-color-bg-chrome-hover: Highlight;
+    --vo-color-bg-chrome-pressed: Highlight;
+    --vo-color-border-chrome: CanvasText;
+    --vo-color-bg-surface: Canvas;
+    --vo-color-bg-raised: Canvas;
+    --vo-color-bg-subtle: Canvas;
+    --vo-color-bg-hover: Highlight;
+    --vo-color-bg-pressed: Highlight;
+    --vo-color-bg-selected: Highlight;
+    --vo-color-text-default: CanvasText;
+    --vo-color-text-muted: CanvasText;
+    --vo-color-text-subtle: CanvasText;
+    --vo-color-text-disabled: GrayText;
+    --vo-color-text-on-hover: HighlightText;
+    --vo-color-text-on-selected: HighlightText;
+    --vo-color-border-hairline: CanvasText;
+    --vo-color-border-surface: CanvasText;
+    --vo-color-border-control: ButtonText;
+    --vo-color-action-primary: ButtonText;
+    --vo-color-action-primary-hover: Highlight;
+    --vo-color-action-primary-pressed: Highlight;
+    --vo-color-action-primary-edge: ButtonText;
+    --vo-color-text-on-primary: ButtonFace;
+    --vo-color-action-primary-text: LinkText;
+    --vo-color-focus-ring: Highlight;
+    --vo-elevation-1: none;
+    --vo-elevation-2: none;
+    --vo-elevation-3: none;
+    --vo-elevation-4: none;
+  }
+}
+
+</style>
+<style>
+/* ===== Reference component styles. They read only the tokens above. ===== */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #808088; font: var(--vo-text-body); color: var(--vo-color-text-default); }
+button, input, select { font: inherit; color: inherit; }
+.sheet { background: var(--vo-color-bg-page); color: var(--vo-color-text-default); font: var(--vo-text-body); padding: 32px; border-bottom: 8px solid #808088; hyphens: auto; }
+.sheet > h1 { font: var(--vo-text-display); letter-spacing: var(--vo-tracking-title); margin: 0 0 4px; }
+.sheet > p.lead { color: var(--vo-color-text-muted); margin: 0 0 24px; max-width: 80ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.block { background: var(--vo-color-bg-surface); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); padding: 16px; min-width: 0; }
+.block.wide { grid-column: 1 / -1; }
+.block.bare { background: none; border: 0; padding: 0; }
+.block > h2 { font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); margin: 0 0 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.row:last-child { margin-bottom: 0; }
+.note { font: var(--vo-text-caption); color: var(--vo-color-text-subtle); margin: 6px 0 0; }
+nav.themes { position: sticky; top: 0; z-index: 200; display: flex; gap: 8px; padding: 8px 32px; background: #18181b; }
+nav.themes a { color: #fff; font: 600 12px/16px system-ui, sans-serif; text-decoration: none; padding: 6px 10px; border-radius: 6px; background: #3f3f46; }
+
+/* ----- the sample of the world: flat swatches of 03's floors, per world set ----- */
+[data-theme='light'] { --f-oak: #e3d3b3; --f-concrete: #e2e6ed; --f-terrazzo: #ebe8e0; --f-bay1: #d5e1e6; --f-bay2: #ecdde3; --f-bay3: #d6e4d3; --f-bay4: #ece4cf; --f-green: #dbd8ee; --f-quay: #d6d2c8; --f-lawn: #cddcb6; --f-wall: #c3cad7; --f-walldark: #2f374b; --f-rug: #cfd6e6; --f-cap: #f6f7f9; --d-wood: #cd9e64; --d-wood-quiet: #b6a18a; --d-off: #1b2030; --d-quiet: #7c869b; --d-lamp-off: #8a8f9c; }
+[data-theme='dark'] { --f-oak: #52514d; --f-concrete: #4b566b; --f-terrazzo: #505762; --f-bay1: #455668; --f-bay2: #535266; --f-bay3: #45585d; --f-bay4: #525659; --f-green: #4b516e; --f-quay: #4a515a; --f-lawn: #42564f; --f-wall: #414e65; --f-walldark: #121e3a; --f-rug: #44516b; --f-cap: #525c6d; --d-wood: #533e2b; --d-wood-quiet: #3f3d40; --d-off: #0d1630; --d-quiet: #2f3a4f; --d-lamp-off: #353c4c; }
+[data-theme='contrast'] { --f-oak: #000; --f-concrete: #000; --f-terrazzo: #000; --f-bay1: #000; --f-bay2: #000; --f-bay3: #000; --f-bay4: #000; --f-green: #000; --f-quay: #000; --f-lawn: #000; --f-wall: #000; --f-walldark: #000; --f-rug: #000; --f-cap: #fff; --d-wood: #1c1c1c; --d-wood-quiet: #1c1c1c; --d-off: #000; --d-quiet: #1c1c1c; --d-lamp-off: #1c1c1c; }
+.world { position: relative; overflow: hidden; border-radius: var(--vo-radius-container); background: var(--vo-map-ground); container: map / inline-size; image-rendering: pixelated; }
+.world .floors { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(10, 1fr); }
+.world .floors i { display: block; position: relative; }
+.world .floors i::after { content: attr(data-n); position: absolute; left: 4px; bottom: 2px; font: var(--vo-text-mono-caption); color: var(--vo-map-tag-text); opacity: 0.55; }
+[data-theme='contrast'] .world .floors i { border-right: 1px solid #fff; }
+.world .wall { position: absolute; left: 0; right: 0; top: 0; height: 30px; background: linear-gradient(var(--f-cap) 0 6px, var(--f-wall) 6px); border-bottom: 1px solid var(--vo-map-tag-border); }
+.world .wall.dark { left: 60%; background: linear-gradient(var(--f-cap) 0 6px, var(--f-walldark) 6px); }
+[data-theme='contrast'] .world .wall { border-bottom: 1px solid #fff; }
+.abs { position: absolute; }
+.world .doors { position: absolute; top: 6px; display: flex; gap: 8px; z-index: 1; }
+.world.kit .floors i::after { display: none; }
+.world .floors i::after { white-space: nowrap; hyphens: manual; }
+
+/* icon */
+.vo-icon { width: var(--vo-icon-md); height: var(--vo-icon-md); flex: none; fill: none; stroke: currentColor; stroke-width: var(--vo-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.vo-icon.sm { width: var(--vo-icon-sm); height: var(--vo-icon-sm); }
+.fill { fill: currentColor; fill-opacity: var(--icon-fill, 0); stroke: none; }
+[aria-pressed='true'] > .vo-icon { --icon-fill: 0.18; }
+
+/* pixel marks: 5 x 5 cells of 2 px (10 px), or 7 x 7 (14 px). Same drawings on the canvas. */
+.vo-mark { width: var(--vo-mark); height: var(--vo-mark); flex: none; fill: currentColor; shape-rendering: crispEdges; display: inline-block; }
+.vo-mark.lg { width: var(--vo-mark-lg); height: var(--vo-mark-lg); }
+.vo-mark.available { color: var(--vo-color-presence-available); }
+.vo-mark.dnd { color: var(--vo-color-presence-dnd); }
+.vo-mark.away { color: var(--vo-color-presence-away); }
+.vo-mark.offline { color: var(--vo-color-presence-offline); }
+.vo-mark.meeting { color: var(--vo-color-presence-meeting); }
+
+/* pixel corner: one --vo-pixel square off each corner */
+.px { clip-path: polygon(0 var(--vo-pixel), var(--vo-pixel) var(--vo-pixel), var(--vo-pixel) 0, calc(100% - var(--vo-pixel)) 0, calc(100% - var(--vo-pixel)) var(--vo-pixel), 100% var(--vo-pixel), 100% calc(100% - var(--vo-pixel)), calc(100% - var(--vo-pixel)) calc(100% - var(--vo-pixel)), calc(100% - var(--vo-pixel)) 100%, var(--vo-pixel) 100%, var(--vo-pixel) calc(100% - var(--vo-pixel)), 0 calc(100% - var(--vo-pixel))); }
+
+/* buttons */
+.vo-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--vo-space-2xs); min-height: var(--vo-control-height-md); padding: 0 var(--vo-space-md); border: 1px solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body-strong); white-space: nowrap; cursor: pointer; text-decoration: none; transition: background-color var(--vo-duration-faster) var(--vo-easing-standard), transform var(--vo-duration-instant) var(--vo-easing-standard); }
+.vo-btn:hover, .vo-btn.is-hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-btn:active, .vo-btn.is-pressed { background: var(--vo-color-bg-pressed); color: var(--vo-color-text-on-hover); transform: translateY(1px); }
+.vo-btn:focus-visible, .is-focus { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-btn[disabled] { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); color: var(--vo-color-text-disabled); cursor: default; transform: none; }
+.vo-btn.primary { background: var(--vo-color-action-primary); border-color: var(--vo-color-action-primary-edge); color: var(--vo-color-text-on-primary); }
+.vo-btn.primary:hover, .vo-btn.primary.is-hover { background: var(--vo-color-action-primary-hover); color: var(--vo-color-text-on-primary); }
+.vo-btn.primary:active, .vo-btn.primary.is-pressed { background: var(--vo-color-action-primary-pressed); color: var(--vo-color-text-on-primary); }
+.vo-btn.primary[disabled] { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); color: var(--vo-color-text-disabled); }
+.vo-btn.quiet { border-color: transparent; background: transparent; font: var(--vo-text-body); }
+.vo-btn.quiet:hover, .vo-btn.quiet.is-hover { background: var(--vo-color-bg-hover); }
+.vo-btn.danger { color: var(--vo-color-danger-text); }
+.vo-btn.danger.solid { background: var(--vo-color-danger-fill); border-color: transparent; color: var(--vo-color-text-on-danger); }
+.vo-btn.sm { min-height: var(--vo-control-height-sm); padding: 0 var(--vo-space-sm); font: var(--vo-text-caption-strong); border-radius: var(--vo-radius-control-sm); }
+.vo-btn.lg { min-height: var(--vo-control-height-lg); padding: 0 var(--vo-space-lg); }
+.vo-btn.is-loading { color: transparent !important; position: relative; pointer-events: none; }
+.vo-btn.is-loading::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--vo-color-text-on-primary); border-right-color: transparent; animation: vo-spin 0.8s linear infinite; }
+@keyframes vo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .vo-btn.is-loading::after { animation: vo-blink 1s steps(2, end) infinite; border-right-color: currentColor; } }
+@keyframes vo-blink { 50% { opacity: 0.3; } }
+.vo-iconbtn { display: inline-grid; place-items: center; width: var(--vo-control-height-md); height: var(--vo-control-height-md); padding: 0; border: 1px solid transparent; border-radius: var(--vo-radius-control); background: transparent; color: var(--vo-color-text-muted); cursor: pointer; }
+.vo-iconbtn:hover, .vo-iconbtn.is-hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-iconbtn:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-iconbtn[disabled] { color: var(--vo-color-text-disabled); cursor: default; background: transparent; }
+
+/* ----- floating chrome: one recipe ----- */
+.vo-chrome { display: inline-flex; align-items: center; min-height: var(--vo-chrome-height); background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-chrome-shadow); color: var(--vo-color-text-default); }
+.vo-chrome-item { display: inline-flex; align-items: center; justify-content: center; gap: var(--vo-space-2xs); min-width: var(--vo-chrome-height); height: var(--vo-chrome-height); padding: 0 var(--vo-space-sm); border: 0; border-radius: var(--vo-radius-container); background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); white-space: nowrap; cursor: pointer; position: relative; }
+.vo-chrome-item .vo-icon { color: var(--vo-color-text-muted); }
+.vo-chrome-item:hover, .vo-chrome-item.is-hover { background: var(--vo-color-bg-chrome-hover); color: var(--vo-color-text-on-hover); }
+.vo-chrome-item:hover .vo-icon, .vo-chrome-item.is-hover .vo-icon { color: inherit; }
+.vo-chrome-item:active { background: var(--vo-color-bg-chrome-pressed); }
+.vo-chrome-item:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-chrome-item[aria-expanded='true'] { background: var(--vo-color-bg-chrome-pressed); color: var(--vo-color-text-on-hover); font: var(--vo-text-body-strong); }
+.vo-chrome-item[aria-expanded='true']::after, .vo-chrome-item[aria-pressed='true']::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: currentColor; clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 100%, 0 100%); }
+.vo-chrome-item[aria-pressed='true'] { background: var(--vo-color-here-tint-chrome); color: var(--vo-color-text-on-hover); font: var(--vo-text-body-strong); }
+.vo-chrome-item[aria-pressed='true'] .vo-icon { color: var(--vo-color-here-fill); }
+[data-theme='contrast'] .vo-chrome-item[aria-pressed='true'] .vo-icon { color: inherit; }
+.vo-chrome .sep { width: 1px; align-self: stretch; margin: 8px 2px; background: var(--vo-color-border-chrome); }
+.vo-officename { font: var(--vo-text-body-strong); padding: 0 var(--vo-space-md) 0 var(--vo-space-2xs); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-live { width: 6px; height: 6px; background: var(--vo-color-presence-meeting); flex: none; }
+.vo-zoom { flex-direction: column; border-radius: var(--vo-radius-container); }
+.vo-zoom .vo-chrome-item { width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: var(--vo-radius-control-sm); }
+
+/* dock: two decks */
+.vo-dock { display: inline-flex; flex-direction: column; background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-chrome-shadow); max-width: min(var(--vo-dock-max), 100%); }
+.vo-dock .upper { display: flex; align-items: center; gap: var(--vo-space-md); height: var(--vo-dock-upper); padding: 0 var(--vo-space-md); border-bottom: 1px solid var(--vo-color-border-chrome); min-width: 0; }
+.vo-dock .upper .t { flex: 1; min-width: 0; }
+.vo-dock .upper b, .vo-dock .upper small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-dock .upper b { font: var(--vo-text-body-strong); }
+.vo-dock .upper small { font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-dock .upper .vo-btn.primary { min-width: 176px; }
+.vo-dock .lower { display: flex; align-items: center; gap: var(--vo-space-3xs); height: var(--vo-dock-lower); padding: 0 var(--vo-space-xs); }
+.vo-dock .me { padding: 0 4px; }
+.vo-dock .sep { width: 1px; height: 24px; margin: 0 4px; background: var(--vo-color-border-chrome); }
+
+/* mode line */
+.vo-modeline { display: inline-flex; align-items: center; gap: var(--vo-space-xs); height: 32px; padding: 0 4px 0 var(--vo-space-md); background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-pill); box-shadow: var(--vo-chrome-shadow); font: var(--vo-text-body); white-space: nowrap; }
+.vo-modeline .vo-btn { min-height: 24px; border-radius: var(--vo-radius-pill); }
+.vo-modeline.warning { background: var(--vo-color-warning-bg); }
+.vo-modeline.warning .vo-icon { color: var(--vo-color-warning-text); }
+[data-theme='contrast'] .vo-modeline.warning { background: #000; }
+
+/* fields */
+.vo-field { display: flex; flex-direction: column; gap: var(--vo-space-3xs); min-width: 0; flex: 1 1 160px; }
+.vo-field > label { font: var(--vo-text-caption-strong); }
+.vo-field > small { font: var(--vo-text-caption); color: var(--vo-color-text-subtle); }
+.vo-field.error > small { color: var(--vo-color-danger-text); }
+.vo-input, .vo-select { width: 100%; min-height: var(--vo-control-height-md); padding: 0 var(--vo-space-sm); border: 1px solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-input::placeholder { color: var(--vo-color-text-subtle); opacity: 1; }
+.vo-input:hover, .vo-select:hover { border-color: var(--vo-color-text-default); }
+.vo-input:focus, .vo-select:focus, .vo-input.is-focus { outline: none; border-color: var(--vo-color-focus-ring); box-shadow: 0 0 0 1px var(--vo-color-focus-ring); }
+.vo-input[disabled] { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); color: var(--vo-color-text-disabled); }
+.vo-field.error .vo-input { border-color: var(--vo-color-danger-text); box-shadow: 0 0 0 1px var(--vo-color-danger-text); }
+.vo-select { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-size: 5px 5px, 5px 5px; background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-repeat: no-repeat; }
+.vo-search { position: relative; flex: 1 1 160px; }
+.vo-search .vo-icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--vo-color-text-subtle); pointer-events: none; }
+.vo-search .vo-input { padding-left: 32px; }
+.vo-switch { display: inline-flex; align-items: center; gap: var(--vo-space-xs); cursor: pointer; }
+.vo-switch input { appearance: none; margin: 0; width: 40px; height: 20px; border-radius: var(--vo-radius-pill); border: 1px solid var(--vo-color-border-control); background: var(--vo-color-bg-surface); position: relative; cursor: pointer; }
+.vo-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--vo-color-border-control); transition: transform var(--vo-duration-fast) var(--vo-easing-standard); }
+.vo-switch input:checked { background: var(--vo-color-action-primary); border-color: var(--vo-color-action-primary-edge); }
+.vo-switch input:checked::after { background: var(--vo-color-text-on-primary); transform: translateX(20px); }
+.vo-check { display: inline-flex; align-items: center; gap: var(--vo-space-xs); cursor: pointer; }
+.vo-check input { appearance: none; margin: 0; width: 16px; height: 16px; border: 1px solid var(--vo-color-border-control); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-surface); display: grid; place-items: center; }
+.vo-check input:checked { background: var(--vo-color-action-primary); border-color: var(--vo-color-action-primary-edge); }
+.vo-check input:checked::after { content: ''; width: 8px; height: 4px; border-left: 2px solid var(--vo-color-text-on-primary); border-bottom: 2px solid var(--vo-color-text-on-primary); transform: translateY(-1px) rotate(-45deg); }
+
+/* segmented control */
+.vo-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--vo-color-bg-subtle); border: 1px solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); }
+.vo-seg button { min-height: 26px; padding: 0 var(--vo-space-sm); border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: var(--vo-color-text-muted); font: var(--vo-text-body); cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vo-seg button:hover { color: var(--vo-color-text-default); }
+.vo-seg button[aria-checked='true'] { background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body-strong); box-shadow: 0 0 0 1px var(--vo-color-border-control); }
+[data-theme='contrast'] .vo-seg button[aria-checked='true'] { background: var(--vo-color-bg-selected); color: #000; }
+
+/* tags */
+.vo-tagchip { display: inline-flex; align-items: center; gap: var(--vo-space-3xs); min-height: 20px; max-width: 100%; padding: 0 var(--vo-space-2xs); border: 1px solid var(--vo-color-border-surface); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-subtle); color: var(--vo-color-text-default); font: var(--vo-text-caption-strong); white-space: nowrap; }
+.vo-tagchip.here { background: var(--vo-color-here-tint); border-color: transparent; }
+.vo-tagchip.here i { width: 6px; height: 6px; background: var(--vo-color-here-fill); }
+.vo-tagchip.meeting { background: var(--vo-color-meeting-tint); border-color: transparent; }
+.vo-tagchip.meeting .vo-mark { color: var(--vo-color-presence-meeting); }
+.vo-tagchip.success { background: var(--vo-color-success-bg); border-color: transparent; color: var(--vo-color-success-text); }
+.vo-tagchip.warning { background: var(--vo-color-warning-bg); border-color: transparent; color: var(--vo-color-warning-text); }
+.vo-tagchip.danger { background: var(--vo-color-danger-bg); border-color: transparent; color: var(--vo-color-danger-text); }
+[data-theme='contrast'] .vo-tagchip { border-color: currentColor; }
+
+/* portrait, face pile */
+.vo-portrait { position: relative; width: var(--vo-portrait-sm); height: var(--vo-portrait-sm); flex: none; display: inline-block; }
+.vo-portrait > svg.face { width: 100%; height: 100%; display: block; background: var(--vo-color-bg-subtle); shape-rendering: crispEdges; }
+.vo-portrait.xs { width: var(--vo-portrait-xs); height: var(--vo-portrait-xs); }
+.vo-portrait.xs > svg.face { clip-path: none; }
+.vo-portrait.md { width: var(--vo-portrait-md); height: var(--vo-portrait-md); }
+.vo-portrait.lg { width: var(--vo-portrait-lg); height: var(--vo-portrait-lg); --vo-pixel: 4px; }
+.vo-portrait.absent > svg.face { opacity: 0.55; filter: grayscale(1); }
+.vo-portrait > .vo-mark { position: absolute; right: -3px; bottom: -3px; outline: 2px solid var(--cut, var(--vo-color-bg-surface)); background: var(--cut, var(--vo-color-bg-surface)); }
+.vo-portrait.ring::before { content: ''; position: absolute; inset: -3px; border: 2px solid var(--vo-color-presence-meeting); clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px)); }
+.vo-pile { display: inline-flex; align-items: center; }
+.vo-pile .vo-portrait { margin-right: calc(-1 * var(--vo-pile-overlap)); outline: 2px solid var(--cut, var(--vo-color-bg-chrome)); }
+.vo-pile .vo-portrait.ring { margin-right: -2px; margin-left: 4px; outline: 0; }
+.vo-pile .more { margin-left: 14px; font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); font-variant-numeric: tabular-nums; }
+
+/* rows, pane */
+.vo-list { list-style: none; margin: 0; padding: 0; }
+.vo-rowitem { display: flex; align-items: center; gap: var(--vo-space-sm); min-height: var(--vo-row-2); padding: var(--vo-space-2xs) var(--vo-space-xs); border-radius: var(--vo-radius-container); cursor: pointer; }
+.vo-rowitem.compact { min-height: var(--vo-row-compact); }
+.vo-rowitem:hover, .vo-rowitem.is-hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-rowitem.is-selected { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-rowitem:hover .vo-iconbtn, .vo-rowitem.is-hover .vo-iconbtn, .vo-rowitem.is-selected .vo-iconbtn { color: inherit; }
+[data-theme='contrast'] :is(.vo-rowitem.is-hover, .vo-rowitem.is-selected, .vo-rowitem:hover, .vo-chrome-item[aria-pressed='true']) .vo-mark { color: #000; }
+[data-theme='contrast'] .vo-radio[aria-checked='true'] .dot { background: #000; border-color: #000; }
+[data-theme='contrast'] .vo-radio[aria-checked='true'] .dot::after { background: var(--vo-color-bg-selected); }
+.vo-rowitem .t { flex: 1; min-width: 0; }
+.vo-rowitem b, .vo-rowitem small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-rowitem b { font: var(--vo-text-body-strong); }
+.vo-rowitem small { font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-rowitem:hover small, .vo-rowitem.is-hover small, .vo-rowitem.is-selected small { color: inherit; }
+.vo-rowitem .meta { font: var(--vo-text-mono-caption); color: var(--vo-color-text-subtle); font-variant-numeric: tabular-nums; }
+.vo-sectionhead { display: flex; justify-content: space-between; align-items: center; padding: var(--vo-space-md) var(--vo-space-xs) var(--vo-space-3xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-sectionhead span { font: var(--vo-text-caption); font-variant-numeric: tabular-nums; }
+.vo-pane { width: 100%; max-width: var(--vo-pane-width); background: var(--vo-color-bg-surface); border-left: var(--vo-border-width-surface) solid var(--vo-color-border-surface); display: flex; flex-direction: column; min-height: 420px; }
+.block .vo-pane { border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); }
+.vo-pane.booking { max-width: var(--vo-pane-width-booking); }
+.vo-pane > header { display: flex; align-items: center; gap: var(--vo-space-3xs); height: 48px; padding: 0 var(--vo-space-xs); border-bottom: 1px solid var(--vo-color-border-hairline); flex: none; }
+.vo-pane > header h3 { flex: 1; min-width: 0; margin: 0 0 0 var(--vo-space-xs); font: var(--vo-text-subtitle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-pane > .body { padding: var(--vo-space-xs); flex: 1; }
+.vo-pane > .body.form { padding: var(--vo-space-lg); display: flex; flex-direction: column; gap: var(--vo-space-md); }
+.vo-pane > footer { display: flex; align-items: center; gap: var(--vo-space-md); padding: var(--vo-space-md) var(--vo-space-lg); border-top: 1px solid var(--vo-color-border-hairline); flex: none; }
+.vo-pane > footer span { flex: 1; min-width: 0; font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-grouplabel { font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); display: flex; justify-content: space-between; }
+.vo-grouplabel span { font: var(--vo-text-caption); }
+
+/* radio row with trailing strip */
+.vo-radio { display: grid; grid-template-columns: 16px 1fr auto; gap: 2px var(--vo-space-sm); align-items: center; padding: var(--vo-space-xs); border-radius: var(--vo-radius-container); cursor: pointer; }
+.vo-radio:hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-radio[aria-checked='true'] { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-radio[aria-disabled='true'] { cursor: default; background: none; color: var(--vo-color-text-muted); }
+.vo-radio .dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--vo-color-border-control); background: var(--vo-color-bg-surface); display: grid; place-items: center; }
+.vo-radio[aria-checked='true'] .dot { border-color: var(--vo-color-action-primary-edge); background: var(--vo-color-action-primary); }
+.vo-radio[aria-checked='true'] .dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--vo-color-text-on-primary); }
+.vo-radio[aria-disabled='true'] .dot { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); }
+.vo-radio b { font: var(--vo-text-mono-body); letter-spacing: var(--vo-tracking-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-radio .state { font: var(--vo-text-caption); }
+.vo-radio .vo-strip { grid-column: 2 / -1; }
+
+/* day strip: read-only, 24 px */
+.vo-strip { font: var(--vo-text-mono-caption); font-variant-numeric: tabular-nums; color: var(--vo-color-text-subtle); }
+.vo-strip .track { position: relative; height: 24px; border: 1px solid var(--vo-color-border-control); border-radius: var(--vo-radius-tag); background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1px), var(--vo-color-border-hairline) calc(100% / 12 - 1px) calc(100% / 12)) var(--vo-color-bg-surface); overflow: hidden; }
+.vo-strip .track i { position: absolute; top: 0; bottom: 0; }
+.vo-strip .taken { background: repeating-linear-gradient(135deg, var(--vo-color-text-muted) 0 2px, transparent 2px 6px) var(--vo-color-bg-subtle); border-inline: 2px solid var(--vo-color-text-default); }
+.vo-strip .asked { background: repeating-linear-gradient(135deg, var(--vo-color-text-muted) 0 1px, transparent 1px 8px); border: 1px dashed var(--vo-color-text-default); }
+.vo-strip .mine { top: 2px; bottom: 2px; background: var(--vo-color-bg-selected); border: 2px solid var(--vo-color-action-primary-text); border-radius: 2px; }
+.vo-strip .clash { top: 2px; bottom: 2px; background: var(--vo-color-danger-bg); border: 2px dashed var(--vo-color-danger-text); border-radius: 2px; }
+.vo-strip .now { width: 2px; background: var(--vo-color-here-fill); }
+.vo-strip .hours { display: flex; justify-content: space-between; margin-top: 2px; }
+.vo-legend { display: flex; flex-wrap: wrap; gap: 12px; font: var(--vo-text-caption); color: var(--vo-color-text-muted); margin-top: 8px; }
+.vo-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.vo-legend .vo-strip { display: inline-block; width: 24px; }
+.vo-legend .track { height: 12px; background: var(--vo-color-bg-surface); }
+.vo-legend .track i { left: 0; right: 0; }
+
+/* popover with pointer, menu, tooltip, toast, banner, dialog */
+.vo-popover { position: relative; display: inline-block; width: 100%; max-width: var(--vo-popover-width); background: var(--vo-color-bg-raised); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-elevation-3); padding: var(--vo-space-md); }
+.vo-popover.menu { padding: var(--vo-space-3xs); max-width: 220px; border-radius: var(--vo-radius-container); }
+.vo-popover.pointer { margin-bottom: 10px; }
+.vo-popover.pointer::before, .vo-popover.pointer::after { content: ''; position: absolute; left: 28px; background: var(--vo-color-bg-raised); border: solid var(--vo-color-border-surface); border-width: 0 var(--vo-border-width-surface) var(--vo-border-width-surface); }
+.vo-popover.pointer::before { bottom: -5px; width: 12px; height: 4px; }
+.vo-popover.pointer::after { bottom: -9px; left: 32px; width: 4px; height: 4px; }
+.vo-popover .head { display: flex; gap: var(--vo-space-md); align-items: center; margin-bottom: var(--vo-space-md); }
+.vo-popover .head b { display: block; font: var(--vo-text-subtitle); }
+.vo-popover .head small { font: var(--vo-text-caption); color: var(--vo-color-text-muted); display: flex; align-items: center; gap: 6px; }
+.vo-menuitem { display: flex; align-items: center; gap: var(--vo-space-xs); min-height: var(--vo-control-height-md); padding: 0 var(--vo-space-xs); border-radius: var(--vo-radius-control-sm); cursor: pointer; }
+.vo-menuitem:hover, .vo-menuitem.is-hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-menuitem kbd { margin-left: auto; }
+.vo-menuitem .vo-badge { margin-left: auto; }
+kbd { font: var(--vo-text-mono-caption); color: var(--vo-color-text-muted); background: var(--vo-color-bg-subtle); border: 1px solid var(--vo-color-border-surface); border-bottom-width: 2px; border-radius: var(--vo-radius-tag); padding: 0 5px; }
+.vo-tooltip { display: inline-flex; align-items: center; gap: var(--vo-space-xs); background: var(--vo-color-action-strong); color: var(--vo-color-text-on-strong); font: var(--vo-text-caption); padding: var(--vo-space-3xs) var(--vo-space-xs); border-radius: var(--vo-radius-tag); box-shadow: var(--vo-elevation-3); }
+.vo-tooltip kbd { background: transparent; color: inherit; border-color: currentColor; opacity: 0.8; }
+.vo-toast { display: flex; align-items: center; gap: var(--vo-space-sm); width: 100%; max-width: var(--vo-toast-width); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-container); box-shadow: var(--vo-elevation-3); padding: var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-md); }
+.vo-toast > span { flex: 1; min-width: 0; }
+.vo-toast > .vo-icon { color: var(--vo-color-success-text); }
+.vo-toast.error > .vo-icon { color: var(--vo-color-danger-text); }
+.vo-toast .more { font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); padding-right: 6px; }
+.vo-banner { display: flex; align-items: center; gap: var(--vo-space-sm); padding: var(--vo-space-xs) var(--vo-space-md); border-radius: var(--vo-radius-container); border: 1px solid transparent; background: var(--vo-color-warning-bg); }
+.vo-banner .vo-icon { color: var(--vo-color-warning-text); }
+.vo-banner.danger { background: var(--vo-color-danger-bg); }
+.vo-banner.danger .vo-icon { color: var(--vo-color-danger-text); }
+[data-theme='contrast'] .vo-banner { border-color: #fff; }
+.vo-banner span { flex: 1; min-width: 0; }
+.vo-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--vo-radius-pill); background: var(--vo-color-danger-fill); color: var(--vo-color-text-on-danger); font: var(--vo-text-caption-xs); line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.vo-badge.neutral { background: var(--vo-color-bg-subtle); color: var(--vo-color-text-muted); }
+.vo-badge.corner { position: absolute; top: 2px; right: 2px; box-shadow: 0 0 0 2px var(--vo-color-bg-chrome); }
+.vo-scrim { background: var(--vo-color-scrim); padding: 20px; border-radius: var(--vo-radius-container); display: grid; place-items: center; }
+.vo-dialog { width: 100%; background: var(--vo-color-bg-raised); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-elevation-4); padding: var(--vo-space-2xl); max-width: var(--vo-dialog-width-sm); }
+.vo-dialog h3 { margin: 0 0 var(--vo-space-xs); font: var(--vo-text-title); letter-spacing: var(--vo-tracking-title); }
+.vo-dialog p { margin: 0 0 var(--vo-space-lg); color: var(--vo-color-text-muted); }
+.vo-dialog footer { display: flex; justify-content: flex-end; gap: var(--vo-space-xs); flex-wrap: wrap; }
+
+/* command palette */
+.vo-palette { width: 100%; max-width: var(--vo-palette-width); background: var(--vo-color-bg-raised); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-elevation-4); overflow: hidden; }
+.vo-palette .q { display: flex; align-items: center; gap: var(--vo-space-sm); height: 48px; padding: 0 var(--vo-space-lg); border-bottom: 1px solid var(--vo-color-border-hairline); color: var(--vo-color-text-subtle); }
+.vo-palette .q input { flex: 1; border: 0; outline: 0; background: none; font: var(--vo-text-subtitle); font-weight: 400; color: var(--vo-color-text-default); min-width: 0; }
+.vo-palette .res { padding: var(--vo-space-3xs) var(--vo-space-xs) var(--vo-space-xs); }
+.vo-palette .vo-rowitem { min-height: var(--vo-row-1); }
+.vo-palette .hint { display: flex; gap: var(--vo-space-lg); padding: var(--vo-space-xs) var(--vo-space-lg); border-top: 1px solid var(--vo-color-border-hairline); font: var(--vo-text-caption); color: var(--vo-color-text-subtle); }
+
+/* bottom sheet (below 640 px of map width) */
+.vo-phone { position: relative; width: 150px; height: 250px; border: 1px solid var(--vo-color-border-control); border-radius: var(--vo-radius-container); overflow: hidden; background: var(--f-oak); flex: none; }
+.vo-sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--vo-color-bg-surface); border-top: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-surface) var(--vo-radius-surface) 0 0; box-shadow: var(--vo-elevation-3); padding: 0 8px 8px; }
+.vo-sheet.half { height: 50%; }
+.vo-sheet.full { top: 16px; }
+.vo-sheet .handle { display: grid; place-items: center; width: 100%; height: 24px; border: 0; background: none; padding: 0; cursor: pointer; }
+.vo-sheet .handle::before { content: ''; width: 32px; height: 4px; border-radius: 2px; background: var(--vo-color-border-control); }
+.vo-sheet b { font: var(--vo-text-body-strong); display: block; padding: 0 4px 6px; }
+.vo-sheet i { display: block; height: 8px; margin: 6px 4px; background: var(--vo-color-bg-subtle); }
+
+/* state page */
+.vo-state { width: 100%; max-width: var(--vo-state-width); margin: 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-md); padding: var(--vo-space-2xl) 0; }
+.vo-state .art { width: 100%; height: 120px; background: var(--vo-map-ground); position: relative; overflow: hidden; }
+.vo-state .art::before { content: ''; position: absolute; left: 20%; right: 20%; bottom: 16px; top: 20px; background: linear-gradient(var(--f-walldark) 0 0) 12% 30% / 14% 22% no-repeat, linear-gradient(#ffe08a 0 0) 38% 30% / 14% 22% no-repeat, linear-gradient(var(--f-walldark) 0 0) 64% 30% / 14% 22% no-repeat, linear-gradient(var(--f-walldark) 0 0) 88% 30% / 14% 22% no-repeat, linear-gradient(var(--f-walldark) 0 0) 50% 100% / 12% 34% no-repeat, #a64c3b; }
+[data-theme='dark'] .vo-state .art::before { background-color: #501d23; }
+[data-theme='contrast'] .vo-state .art::before { background-color: #000; outline: 2px solid #fff; }
+.vo-state .art::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: var(--f-quay); }
+.vo-state h3 { margin: 0; font: var(--vo-text-display); letter-spacing: var(--vo-tracking-title); text-wrap: balance; }
+.vo-state p { margin: 0; color: var(--vo-color-text-muted); }
+.vo-state details { font: var(--vo-text-caption); color: var(--vo-color-text-subtle); }
+.vo-state .lang { align-self: flex-end; font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+
+/* ----- things on the map ----- */
+.vo-nametag { display: inline-flex; flex-direction: column; align-items: center; }
+.vo-nametag > .b, .vo-nametag > .k > .b { display: inline-flex; padding: 1px; }
+.vo-nametag .b > span { display: inline-flex; align-items: center; gap: 5px; height: calc(var(--vo-tag-height) - 2px); padding: 0 7px 0 5px; background: var(--vo-map-tag-bg); box-shadow: 0 0 0 1px var(--vo-map-tag-border); color: var(--vo-map-tag-text); font: 600 12px/18px var(--vo-font-ui); white-space: nowrap; }
+.vo-nametag::before { content: ''; order: 2; width: 8px; height: 2px; background: var(--vo-map-tag-border); }
+.vo-nametag::after { content: ''; order: 3; width: 4px; height: 2px; background: var(--vo-map-tag-border); }
+.vo-nametag.self > .k { display: inline-flex; }
+.vo-nametag.self .b { padding: 2px; }
+.vo-nametag.self .b > span { background: var(--vo-map-tag-self-bg); color: var(--vo-map-tag-self-text); height: calc(var(--vo-tag-height) - 4px); line-height: 16px; box-shadow: 0 0 0 1px var(--vo-map-tag-self-border), 0 0 0 2px var(--vo-map-tag-self-key); }
+.vo-nametag.self::before, .vo-nametag.self::after { background: var(--vo-map-tag-self-bg); box-shadow: 0 0 0 1px var(--vo-map-tag-self-border); }
+.vo-nametag.self .vo-mark { color: var(--vo-map-tag-self-text); }
+.vo-nametag .cam { color: var(--vo-color-presence-meeting); }
+.vo-ovchip { display: inline-grid; place-items: center; width: 14px; height: 14px; background: var(--vo-map-mark-key); }
+.vo-ovchip .vo-mark { background: var(--vo-map-mark-blank); }
+.vo-maplabel { display: inline-flex; border: 1px solid var(--vo-map-tag-border); }
+.vo-maplabel.booking > span { background: var(--vo-color-meeting-fill); color: var(--vo-color-text-on-meeting); font: var(--vo-text-caption-strong); letter-spacing: 0; }
+.vo-maplabel.booking .vo-mark { color: inherit; }
+.vo-maplabel > span { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 6px; background: var(--vo-map-tag-bg); color: var(--vo-map-tag-text); font: var(--vo-text-mono-body); letter-spacing: var(--vo-tracking-mono); white-space: nowrap; }
+.vo-maplabel.desk > span { font: var(--vo-text-mono-caption); min-height: 16px; padding: 0 4px; }
+.vo-maplabel .vo-mark { color: var(--vo-color-presence-meeting); }
+.vo-door { width: 22px; height: 22px; shape-rendering: crispEdges; flex: none; }
+.vo-cursor { width: 32px; height: 32px; position: relative; display: inline-block; }
+.vo-cursor.keys { --vo-map-signal: var(--vo-map-focus); }
+.vo-cursor::before { content: ''; position: absolute; inset: 0; background: conic-gradient(var(--vo-map-signal) 0 0) 0 0 / 8px 2px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 0 0 / 2px 8px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 100% 0 / 8px 2px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 100% 0 / 2px 8px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 0 100% / 8px 2px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 0 100% / 2px 8px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 100% 100% / 8px 2px no-repeat, conic-gradient(var(--vo-map-signal) 0 0) 100% 100% / 2px 8px no-repeat; filter: drop-shadow(1px 0 0 var(--vo-map-signal-key)) drop-shadow(-1px 0 0 var(--vo-map-signal-key)) drop-shadow(0 1px 0 var(--vo-map-signal-key)) drop-shadow(0 -1px 0 var(--vo-map-signal-key)); }
+.vo-pathdot { width: 4px; height: 4px; background: var(--vo-map-signal); box-shadow: 0 0 0 1px var(--vo-map-signal-key); display: inline-block; }
+.vo-outline { border: 2px dashed var(--vo-map-signal); outline: 1px solid var(--vo-map-signal-key); background: color-mix(in srgb, var(--vo-map-signal) 8%, transparent); }
+.vo-outline.other { border: 1px dashed var(--vo-map-outline-other); outline: 0; background: none; }
+.vo-outline.meeting { border: 2px solid var(--vo-map-outline-meeting); background: none; }
+.vo-desk { width: 56px; height: 40px; shape-rendering: crispEdges; }
+.vo-fig { width: 16px; height: 28px; shape-rendering: crispEdges; }
+.mapkit { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: center; padding: 44px 12px 14px; position: relative; }
+.mapkit > * { position: relative; }
+.worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.worlds h3 { margin: 0 0 6px; font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.worlds > div { background: none; }
+
+/* palette, type */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.sw { border: 1px solid var(--vo-color-border-hairline); border-radius: var(--vo-radius-control); overflow: hidden; background: var(--vo-color-bg-surface); }
+.sw i { display: block; height: 28px; background: var(--c); border-bottom: 1px solid var(--vo-color-border-hairline); }
+.sw span { display: block; padding: 3px 6px 5px; font: var(--vo-text-mono-caption); color: var(--vo-color-text-muted); overflow-wrap: anywhere; }
+.type > div { display: flex; align-items: baseline; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--vo-color-border-hairline); }
+.type > div:last-child { border-bottom: 0; }
+.type code { flex: none; width: 120px; font: var(--vo-text-mono-caption); color: var(--vo-color-text-subtle); }
+.vo-brand { width: 32px; height: 32px; shape-rendering: crispEdges; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></symbol>
+    <symbol id="i-door" viewBox="0 0 20 20"><path class="fill" d="M5.5 3.5h9v13h-9z"/><path d="M5.5 16.5v-13h9v13M3 16.5h14M11.5 10v1"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 20 20"><path class="fill" d="M3 8h14v8H3z"/><rect x="3" y="4.5" width="14" height="11.5" rx="2"/><path d="M3 8h14M7 3v3M13 3v3"/></symbol>
+    <symbol id="i-meet" viewBox="0 0 20 20"><rect x="2.5" y="5" width="15" height="10.5" rx="2"/><circle cx="10" cy="10.2" r="2.8"/><path d="M5 5V3.8h3V5M14.5 7.8h.01"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 20 20"><path d="M7 10V5a1.2 1.2 0 0 1 2.4 0v4M9.4 9V4a1.2 1.2 0 0 1 2.4 0v5M11.8 9V5a1.2 1.2 0 0 1 2.4 0v6.5c0 3-1.9 5-4.7 5-2 0-3.2-.8-4.2-2.3L3.4 11.3a1.2 1.2 0 0 1 2-1.3L7 12"/></symbol>
+    <symbol id="i-dnd" viewBox="0 0 20 20"><circle class="fill" cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="6.5"/><path d="M7 10h6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 20 20"><rect class="fill" x="4.5" y="9" width="11" height="7.5" rx="2"/><rect x="4.5" y="9" width="11" height="7.5" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></symbol>
+    <symbol id="i-leave" viewBox="0 0 20 20"><path d="M11 3.5H5.5v13H11M9 10h8M14 7l3 3-3 3"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 20 20"><path d="M2.5 11.5h15M4.5 11.5v5M15.5 11.5v5"/><rect x="6.5" y="4.5" width="7" height="5" rx="1"/><path d="M10 9.5v2"/></symbol>
+    <symbol id="i-more" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+    <symbol id="i-back" viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 20 20"><path d="M8 5l5 5-5 5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4.5 10h11"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 20 20"><path d="M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M7 10.2l2 2 4-4.4"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3.5l7 12.5H3zM10 8.5V12M10 14.2v.01"/></symbol>
+    <symbol id="i-guest" viewBox="0 0 20 20"><circle cx="8" cy="7" r="2.8"/><path d="M3 16c.4-2.8 2.4-4.3 5-4.3 1.2 0 2.3.300 3.1.900M15 11.5v5M12.5 14h5"/></symbol>
+    <symbol id="i-walk" viewBox="0 0 20 20"><path d="M3 10h8.5M8.5 6.5L12 10l-3.5 3.5"/><circle cx="15.5" cy="10" r="1.75"/></symbol>
+    <symbol id="p-available" viewBox="0 0 5 5"><rect x="1" y="0" width="3" height="1"/><rect x="0" y="1" width="5" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="0" y="3" width="5" height="1"/><rect x="1" y="4" width="3" height="1"/></symbol>
+    <symbol id="p-away" viewBox="0 0 5 5"><rect x="1" y="0" width="3" height="1"/><rect x="0" y="1" width="2" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="0" y="2" width="2" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="0" y="3" width="2" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="1" y="4" width="3" height="1"/></symbol>
+    <symbol id="p-dnd" viewBox="0 0 5 5"><rect x="1" y="0" width="3" height="1"/><rect x="0" y="1" width="5" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="0" y="3" width="5" height="1"/><rect x="1" y="4" width="3" height="1"/></symbol>
+    <symbol id="p-offline" viewBox="0 0 5 5"><rect x="1" y="0" width="3" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="1" y="4" width="3" height="1"/></symbol>
+    <symbol id="p-meeting" viewBox="0 0 5 5"><rect x="0" y="1" width="3" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="0" y="3" width="3" height="1"/><rect x="4" y="3" width="1" height="1"/></symbol>
+    <symbol id="p-hand" viewBox="0 0 5 5"><rect x="0" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="1" y="3" width="3" height="1"/><rect x="1" y="4" width="3" height="1"/></symbol>
+    <symbol id="p-lock" viewBox="0 0 5 5"><rect x="1" y="0" width="3" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="0" y="2" width="5" height="1"/><rect x="0" y="3" width="2" height="1"/><rect x="3" y="3" width="2" height="1"/><rect x="0" y="4" width="5" height="1"/></symbol>
+    <symbol id="p-calendar" viewBox="0 0 5 5"><rect x="0" y="0" width="1" height="1"/><rect x="2" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="0" y="1" width="5" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="0" y="4" width="5" height="1"/></symbol>
+    <symbol id="m-available" viewBox="0 0 7 7"><rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="5" height="1"/><rect x="0" y="2" width="7" height="1"/><rect x="0" y="3" width="7" height="1"/><rect x="0" y="4" width="7" height="1"/><rect x="1" y="5" width="5" height="1"/><rect x="2" y="6" width="3" height="1"/></symbol>
+    <symbol id="m-away" viewBox="0 0 7 7"><rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="3" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="0" y="3" width="3" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="1" y="5" width="3" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="2" y="6" width="3" height="1"/></symbol>
+    <symbol id="m-dnd" viewBox="0 0 7 7"><rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="5" height="1"/><rect x="0" y="2" width="7" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="0" y="4" width="7" height="1"/><rect x="1" y="5" width="5" height="1"/><rect x="2" y="6" width="3" height="1"/></symbol>
+    <symbol id="m-offline" viewBox="0 0 7 7"><rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="2" y="6" width="3" height="1"/></symbol>
+    <symbol id="m-camera" viewBox="0 0 7 7"><rect x="0" y="1" width="4" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="0" y="2" width="4" height="1"/><rect x="5" y="2" width="2" height="1"/><rect x="0" y="3" width="7" height="1"/><rect x="0" y="4" width="4" height="1"/><rect x="5" y="4" width="2" height="1"/><rect x="0" y="5" width="4" height="1"/><rect x="6" y="5" width="1" height="1"/></symbol>
+    <symbol id="m-calendar" viewBox="0 0 7 7"><rect x="1" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="0" y="1" width="7" height="1"/><rect x="0" y="2" width="7" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="0" y="6" width="7" height="1"/></symbol>
+    <symbol id="m-lock" viewBox="0 0 7 7"><rect x="2" y="0" width="3" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="0" y="3" width="7" height="1"/><rect x="0" y="4" width="3" height="1"/><rect x="4" y="4" width="3" height="1"/><rect x="0" y="5" width="3" height="1"/><rect x="4" y="5" width="3" height="1"/><rect x="0" y="6" width="7" height="1"/></symbol>
+    <symbol id="m-house" viewBox="0 0 7 7"><rect x="3" y="0" width="1" height="1"/><rect x="2" y="1" width="3" height="1"/><rect x="1" y="2" width="5" height="1"/><rect x="0" y="3" width="7" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="5" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="1" y="6" width="5" height="1"/></symbol>
+    <symbol id="m-hand" viewBox="0 0 7 7"><rect x="1" y="0" width="1" height="1"/><rect x="3" y="0" width="1" height="1"/><rect x="5" y="0" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="0" y="3" width="7" height="1"/><rect x="0" y="4" width="7" height="1"/><rect x="1" y="5" width="5" height="1"/><rect x="2" y="6" width="3" height="1"/></symbol>
+    <symbol id="door-free" viewBox="0 0 11 11"><rect x="0" y="0" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="1" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="2" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="3" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="4" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="5" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="6" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="7" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="8" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="9" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="10" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/></symbol>
+    <symbol id="door-soon" viewBox="0 0 11 11"><rect x="0" y="0" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="1" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="2" width="4" height="1" style="fill:var(--vo-map-door-free)"/><rect x="6" y="2" width="3" height="1" style="fill:var(--vo-map-door-soon)"/><rect x="9" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="3" width="5" height="1" style="fill:var(--vo-map-door-free)"/><rect x="7" y="3" width="2" height="1" style="fill:var(--vo-map-door-soon)"/><rect x="9" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="4" width="6" height="1" style="fill:var(--vo-map-door-free)"/><rect x="8" y="4" width="1" height="1" style="fill:var(--vo-map-door-soon)"/><rect x="9" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="5" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="6" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="7" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="8" width="7" height="1" style="fill:var(--vo-map-door-free)"/><rect x="9" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="9" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="10" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/></symbol>
+    <symbol id="door-booked" viewBox="0 0 11 11"><rect x="0" y="0" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="1" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="2" width="7" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="3" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="3" y="3" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="4" y="3" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="5" y="3" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="6" y="3" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="7" y="3" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="3" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="4" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="3" y="4" width="5" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="4" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="5" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="3" y="5" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="4" y="5" width="3" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="7" y="5" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="5" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="6" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="3" y="6" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="4" y="6" width="3" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="7" y="6" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="6" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="7" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="3" y="7" width="5" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="7" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="8" width="7" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="9" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="10" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/></symbol>
+    <symbol id="door-live" viewBox="0 0 11 11"><rect x="0" y="0" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="1" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="2" width="7" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="3" width="7" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="4" width="4" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="6" y="4" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="7" y="4" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="4" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="5" width="6" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="5" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="6" width="4" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="6" y="6" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="7" y="6" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="6" width="1" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="7" width="7" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="8" width="7" height="1" style="fill:var(--vo-map-door-meeting)"/><rect x="9" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="9" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="10" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/></symbol>
+    <symbol id="door-locked" viewBox="0 0 11 11"><rect x="0" y="0" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="1" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="1" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="2" width="7" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="2" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="3" width="2" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="4" y="3" width="3" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="7" y="3" width="2" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="3" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="4" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="3" y="4" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="4" y="4" width="3" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="7" y="4" width="1" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="4" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="4" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="5" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="3" y="5" width="5" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="5" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="5" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="6" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="3" y="6" width="2" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="5" y="6" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="6" y="6" width="2" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="6" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="6" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="7" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="3" y="7" width="5" height="1" style="fill:var(--vo-map-door-glyph)"/><rect x="8" y="7" width="1" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="7" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="2" y="8" width="7" height="1" style="fill:var(--vo-map-door-locked)"/><rect x="9" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="8" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="1" y="9" width="9" height="1" style="fill:var(--vo-map-door-frame-inner)"/><rect x="10" y="9" width="1" height="1" style="fill:var(--vo-map-door-frame-outer)"/><rect x="0" y="10" width="11" height="1" style="fill:var(--vo-map-door-frame-outer)"/></symbol>
+    <symbol id="face-a" viewBox="0 0 16 16"><rect x="4" y="1" width="8" height="1" style="fill:#4d3327"/><rect x="3" y="2" width="10" height="1" style="fill:#4d3327"/><rect x="2" y="3" width="12" height="1" style="fill:#4d3327"/><rect x="2" y="4" width="2" height="1" style="fill:#4d3327"/><rect x="4" y="4" width="8" height="1" style="fill:#f6a37c"/><rect x="12" y="4" width="2" height="1" style="fill:#4d3327"/><rect x="2" y="5" width="1" height="1" style="fill:#4d3327"/><rect x="3" y="5" width="10" height="1" style="fill:#f6a37c"/><rect x="13" y="5" width="1" height="1" style="fill:#4d3327"/><rect x="2" y="6" width="1" height="1" style="fill:#4d3327"/><rect x="3" y="6" width="10" height="1" style="fill:#f6a37c"/><rect x="13" y="6" width="1" height="1" style="fill:#4d3327"/><rect x="3" y="7" width="2" height="1" style="fill:#f6a37c"/><rect x="5" y="7" width="1" height="1" style="fill:#10131c"/><rect x="6" y="7" width="5" height="1" style="fill:#f6a37c"/><rect x="11" y="7" width="1" height="1" style="fill:#10131c"/><rect x="12" y="7" width="2" height="1" style="fill:#f6a37c"/><rect x="3" y="8" width="10" height="1" style="fill:#f6a37c"/><rect x="3" y="9" width="10" height="1" style="fill:#f6a37c"/><rect x="4" y="10" width="3" height="1" style="fill:#f6a37c"/><rect x="7" y="10" width="2" height="1" style="fill:#9a3a22"/><rect x="9" y="10" width="3" height="1" style="fill:#f6a37c"/><rect x="5" y="11" width="6" height="1" style="fill:#f6a37c"/><rect x="6" y="12" width="4" height="1" style="fill:#f6a37c"/><rect x="3" y="13" width="10" height="1" style="fill:#17807a"/><rect x="2" y="14" width="12" height="1" style="fill:#17807a"/><rect x="1" y="15" width="14" height="1" style="fill:#17807a"/></symbol>
+    <symbol id="face-b" viewBox="0 0 16 16"><rect x="4" y="1" width="8" height="1" style="fill:#10131c"/><rect x="3" y="2" width="10" height="1" style="fill:#10131c"/><rect x="2" y="3" width="12" height="1" style="fill:#10131c"/><rect x="2" y="4" width="2" height="1" style="fill:#10131c"/><rect x="4" y="4" width="8" height="1" style="fill:#cd9e64"/><rect x="12" y="4" width="2" height="1" style="fill:#10131c"/><rect x="2" y="5" width="1" height="1" style="fill:#10131c"/><rect x="3" y="5" width="10" height="1" style="fill:#cd9e64"/><rect x="13" y="5" width="1" height="1" style="fill:#10131c"/><rect x="2" y="6" width="1" height="1" style="fill:#10131c"/><rect x="3" y="6" width="10" height="1" style="fill:#cd9e64"/><rect x="13" y="6" width="1" height="1" style="fill:#10131c"/><rect x="3" y="7" width="2" height="1" style="fill:#cd9e64"/><rect x="5" y="7" width="1" height="1" style="fill:#10131c"/><rect x="6" y="7" width="5" height="1" style="fill:#cd9e64"/><rect x="11" y="7" width="1" height="1" style="fill:#10131c"/><rect x="12" y="7" width="2" height="1" style="fill:#cd9e64"/><rect x="3" y="8" width="10" height="1" style="fill:#cd9e64"/><rect x="3" y="9" width="10" height="1" style="fill:#cd9e64"/><rect x="4" y="10" width="3" height="1" style="fill:#cd9e64"/><rect x="7" y="10" width="2" height="1" style="fill:#9a3a22"/><rect x="9" y="10" width="3" height="1" style="fill:#cd9e64"/><rect x="5" y="11" width="6" height="1" style="fill:#cd9e64"/><rect x="6" y="12" width="4" height="1" style="fill:#cd9e64"/><rect x="3" y="13" width="10" height="1" style="fill:#225fe7"/><rect x="2" y="14" width="12" height="1" style="fill:#225fe7"/><rect x="1" y="15" width="14" height="1" style="fill:#225fe7"/></symbol>
+    <symbol id="face-c" viewBox="0 0 16 16"><rect x="4" y="1" width="8" height="1" style="fill:#c98500"/><rect x="3" y="2" width="10" height="1" style="fill:#c98500"/><rect x="2" y="3" width="12" height="1" style="fill:#c98500"/><rect x="2" y="4" width="2" height="1" style="fill:#c98500"/><rect x="4" y="4" width="8" height="1" style="fill:#f4e3bd"/><rect x="12" y="4" width="2" height="1" style="fill:#c98500"/><rect x="2" y="5" width="1" height="1" style="fill:#c98500"/><rect x="3" y="5" width="10" height="1" style="fill:#f4e3bd"/><rect x="13" y="5" width="1" height="1" style="fill:#c98500"/><rect x="2" y="6" width="1" height="1" style="fill:#c98500"/><rect x="3" y="6" width="10" height="1" style="fill:#f4e3bd"/><rect x="13" y="6" width="1" height="1" style="fill:#c98500"/><rect x="3" y="7" width="2" height="1" style="fill:#f4e3bd"/><rect x="5" y="7" width="1" height="1" style="fill:#10131c"/><rect x="6" y="7" width="5" height="1" style="fill:#f4e3bd"/><rect x="11" y="7" width="1" height="1" style="fill:#10131c"/><rect x="12" y="7" width="2" height="1" style="fill:#f4e3bd"/><rect x="3" y="8" width="10" height="1" style="fill:#f4e3bd"/><rect x="3" y="9" width="10" height="1" style="fill:#f4e3bd"/><rect x="4" y="10" width="3" height="1" style="fill:#f4e3bd"/><rect x="7" y="10" width="2" height="1" style="fill:#9a3a22"/><rect x="9" y="10" width="3" height="1" style="fill:#f4e3bd"/><rect x="5" y="11" width="6" height="1" style="fill:#f4e3bd"/><rect x="6" y="12" width="4" height="1" style="fill:#f4e3bd"/><rect x="3" y="13" width="10" height="1" style="fill:#6250d6"/><rect x="2" y="14" width="12" height="1" style="fill:#6250d6"/><rect x="1" y="15" width="14" height="1" style="fill:#6250d6"/></symbol>
+    <symbol id="fig-a" viewBox="0 0 8 14"><rect x="2" y="0" width="4" height="1" style="fill:#4d3327"/><rect x="1" y="1" width="6" height="1" style="fill:#4d3327"/><rect x="1" y="2" width="1" height="1" style="fill:#4d3327"/><rect x="2" y="2" width="4" height="1" style="fill:#f6a37c"/><rect x="6" y="2" width="1" height="1" style="fill:#4d3327"/><rect x="1" y="3" width="1" height="1" style="fill:#f6a37c"/><rect x="2" y="3" width="1" height="1" style="fill:#10131c"/><rect x="3" y="3" width="2" height="1" style="fill:#f6a37c"/><rect x="5" y="3" width="1" height="1" style="fill:#10131c"/><rect x="6" y="3" width="1" height="1" style="fill:#f6a37c"/><rect x="1" y="4" width="6" height="1" style="fill:#f6a37c"/><rect x="2" y="5" width="4" height="1" style="fill:#f6a37c"/><rect x="1" y="6" width="6" height="1" style="fill:#17807a"/><rect x="0" y="7" width="8" height="1" style="fill:#17807a"/><rect x="0" y="8" width="8" height="1" style="fill:#17807a"/><rect x="0" y="9" width="1" height="1" style="fill:#f6a37c"/><rect x="1" y="9" width="5" height="1" style="fill:#17807a"/><rect x="6" y="9" width="1" height="1" style="fill:#f6a37c"/><rect x="1" y="10" width="6" height="1" style="fill:#2f374b"/><rect x="1" y="11" width="2" height="1" style="fill:#2f374b"/><rect x="5" y="11" width="2" height="1" style="fill:#2f374b"/><rect x="1" y="12" width="2" height="1" style="fill:#2f374b"/><rect x="5" y="12" width="2" height="1" style="fill:#2f374b"/><rect x="1" y="13" width="2" height="1" style="fill:#10131c"/><rect x="5" y="13" width="2" height="1" style="fill:#10131c"/></symbol>
+    <symbol id="fig-b" viewBox="0 0 8 14"><rect x="2" y="0" width="4" height="1" style="fill:#10131c"/><rect x="1" y="1" width="6" height="1" style="fill:#10131c"/><rect x="1" y="2" width="1" height="1" style="fill:#10131c"/><rect x="2" y="2" width="4" height="1" style="fill:#cd9e64"/><rect x="6" y="2" width="1" height="1" style="fill:#10131c"/><rect x="1" y="3" width="1" height="1" style="fill:#cd9e64"/><rect x="2" y="3" width="1" height="1" style="fill:#10131c"/><rect x="3" y="3" width="2" height="1" style="fill:#cd9e64"/><rect x="5" y="3" width="1" height="1" style="fill:#10131c"/><rect x="6" y="3" width="1" height="1" style="fill:#cd9e64"/><rect x="1" y="4" width="6" height="1" style="fill:#cd9e64"/><rect x="2" y="5" width="4" height="1" style="fill:#cd9e64"/><rect x="1" y="6" width="6" height="1" style="fill:#eb6834"/><rect x="0" y="7" width="8" height="1" style="fill:#eb6834"/><rect x="0" y="8" width="8" height="1" style="fill:#eb6834"/><rect x="0" y="9" width="1" height="1" style="fill:#cd9e64"/><rect x="1" y="9" width="5" height="1" style="fill:#eb6834"/><rect x="6" y="9" width="1" height="1" style="fill:#cd9e64"/><rect x="1" y="10" width="6" height="1" style="fill:#2f374b"/><rect x="1" y="11" width="2" height="1" style="fill:#2f374b"/><rect x="5" y="11" width="2" height="1" style="fill:#2f374b"/><rect x="1" y="12" width="2" height="1" style="fill:#2f374b"/><rect x="5" y="12" width="2" height="1" style="fill:#2f374b"/><rect x="1" y="13" width="2" height="1" style="fill:#10131c"/><rect x="5" y="13" width="2" height="1" style="fill:#10131c"/></symbol>
+    <symbol id="desk-lit" viewBox="0 0 28 20"><rect x="20" y="1" width="5" height="1" style="fill:#ffe08a"/><rect x="3" y="2" width="12" height="1" style="fill:#10131c"/><rect x="19" y="2" width="1" height="1" style="fill:#ffe08a"/><rect x="20" y="2" width="5" height="1" style="fill:#fff4cf"/><rect x="25" y="2" width="1" height="1" style="fill:#ffe08a"/><rect x="3" y="3" width="1" height="1" style="fill:#10131c"/><rect x="4" y="3" width="10" height="1" style="fill:#fff4cf"/><rect x="14" y="3" width="1" height="1" style="fill:#10131c"/><rect x="19" y="3" width="1" height="1" style="fill:#ffe08a"/><rect x="20" y="3" width="5" height="1" style="fill:#fff4cf"/><rect x="25" y="3" width="1" height="1" style="fill:#ffe08a"/><rect x="3" y="4" width="1" height="1" style="fill:#10131c"/><rect x="4" y="4" width="10" height="1" style="fill:#fff4cf"/><rect x="14" y="4" width="1" height="1" style="fill:#10131c"/><rect x="20" y="4" width="1" height="1" style="fill:#ffe08a"/><rect x="21" y="4" width="3" height="1" style="fill:var(--d-lamp-off)"/><rect x="24" y="4" width="1" height="1" style="fill:#ffe08a"/><rect x="3" y="5" width="1" height="1" style="fill:#10131c"/><rect x="4" y="5" width="10" height="1" style="fill:#fff4cf"/><rect x="14" y="5" width="1" height="1" style="fill:#10131c"/><rect x="22" y="5" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="6" width="1" height="1" style="fill:#10131c"/><rect x="4" y="6" width="10" height="1" style="fill:#fff4cf"/><rect x="14" y="6" width="1" height="1" style="fill:#10131c"/><rect x="22" y="6" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="7" width="1" height="1" style="fill:#10131c"/><rect x="4" y="7" width="10" height="1" style="fill:#fff4cf"/><rect x="14" y="7" width="1" height="1" style="fill:#10131c"/><rect x="22" y="7" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="8" width="12" height="1" style="fill:#10131c"/><rect x="22" y="8" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="9" y="9" width="2" height="1" style="fill:#10131c"/><rect x="21" y="9" width="3" height="1" style="fill:var(--d-lamp-off)"/><rect x="0" y="10" width="28" height="1" style="fill:var(--d-wood)"/><rect x="0" y="11" width="28" height="1" style="fill:var(--d-wood)"/><rect x="0" y="12" width="28" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="13" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="13" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="14" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="14" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="15" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="15" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="16" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="16" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="17" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="17" width="2" height="1" style="fill:var(--d-quiet)"/></symbol>
+    <symbol id="desk-quiet" viewBox="0 0 28 20"><rect x="3" y="2" width="12" height="1" style="fill:#10131c"/><rect x="20" y="2" width="5" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="3" width="1" height="1" style="fill:#10131c"/><rect x="4" y="3" width="10" height="1" style="fill:var(--d-off)"/><rect x="14" y="3" width="1" height="1" style="fill:#10131c"/><rect x="20" y="3" width="5" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="4" width="1" height="1" style="fill:#10131c"/><rect x="4" y="4" width="10" height="1" style="fill:var(--d-off)"/><rect x="14" y="4" width="1" height="1" style="fill:#10131c"/><rect x="21" y="4" width="3" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="5" width="1" height="1" style="fill:#10131c"/><rect x="4" y="5" width="10" height="1" style="fill:var(--d-off)"/><rect x="14" y="5" width="1" height="1" style="fill:#10131c"/><rect x="22" y="5" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="6" width="1" height="1" style="fill:#10131c"/><rect x="4" y="6" width="10" height="1" style="fill:var(--d-off)"/><rect x="14" y="6" width="1" height="1" style="fill:#10131c"/><rect x="22" y="6" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="7" width="1" height="1" style="fill:#10131c"/><rect x="4" y="7" width="10" height="1" style="fill:var(--d-off)"/><rect x="14" y="7" width="1" height="1" style="fill:#10131c"/><rect x="22" y="7" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="3" y="8" width="12" height="1" style="fill:#10131c"/><rect x="22" y="8" width="1" height="1" style="fill:var(--d-lamp-off)"/><rect x="9" y="9" width="2" height="1" style="fill:#10131c"/><rect x="21" y="9" width="3" height="1" style="fill:var(--d-lamp-off)"/><rect x="0" y="10" width="28" height="1" style="fill:var(--d-wood-quiet)"/><rect x="0" y="11" width="28" height="1" style="fill:var(--d-wood-quiet)"/><rect x="0" y="12" width="28" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="13" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="13" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="14" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="14" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="15" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="15" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="16" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="16" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="1" y="17" width="2" height="1" style="fill:var(--d-quiet)"/><rect x="25" y="17" width="2" height="1" style="fill:var(--d-quiet)"/></symbol>
+    <symbol id="brand" viewBox="0 0 8 8"><rect x="0" y="0" width="8" height="1" style="fill:#1b2030"/><rect x="0" y="1" width="1" height="1" style="fill:#1b2030"/><rect x="1" y="1" width="2" height="1" style="fill:#4b566e"/><rect x="3" y="1" width="1" height="1" style="fill:#1b2030"/><rect x="4" y="1" width="2" height="1" style="fill:#4b566e"/><rect x="6" y="1" width="2" height="1" style="fill:#1b2030"/><rect x="0" y="2" width="1" height="1" style="fill:#1b2030"/><rect x="1" y="2" width="2" height="1" style="fill:#4b566e"/><rect x="3" y="2" width="1" height="1" style="fill:#1b2030"/><rect x="4" y="2" width="2" height="1" style="fill:#ffe08a"/><rect x="6" y="2" width="2" height="1" style="fill:#1b2030"/><rect x="0" y="3" width="8" height="1" style="fill:#1b2030"/><rect x="0" y="4" width="1" height="1" style="fill:#1b2030"/><rect x="1" y="4" width="2" height="1" style="fill:#4b566e"/><rect x="3" y="4" width="1" height="1" style="fill:#1b2030"/><rect x="4" y="4" width="2" height="1" style="fill:#4b566e"/><rect x="6" y="4" width="2" height="1" style="fill:#1b2030"/><rect x="0" y="5" width="1" height="1" style="fill:#1b2030"/><rect x="1" y="5" width="2" height="1" style="fill:#4b566e"/><rect x="3" y="5" width="1" height="1" style="fill:#1b2030"/><rect x="4" y="5" width="2" height="1" style="fill:#4b566e"/><rect x="6" y="5" width="2" height="1" style="fill:#1b2030"/><rect x="0" y="6" width="8" height="1" style="fill:#1b2030"/><rect x="0" y="7" width="8" height="1" style="fill:#1b2030"/></symbol>
+  </defs>
+</svg>
+
+<nav class="themes" id="nav"></nav>
+<main id="out"></main>
+
+<template id="worldkit">
+  <div class="world kit">
+    <div class="floors"><i style="background:var(--f-oak)" data-n="Eiche"></i><i style="background:var(--f-concrete)" data-n="Beton"></i><i style="background:var(--f-terrazzo)" data-n="Terrazzo"></i><i style="background:var(--f-bay1)" data-n="Bucht 1"></i><i style="background:var(--f-bay2)" data-n="Bucht 2"></i><i style="background:var(--f-bay3)" data-n="Bucht 3"></i><i style="background:var(--f-bay4)" data-n="Bucht 4"></i><i style="background:var(--f-green)" data-n="Medienraum"></i><i style="background:var(--f-quay)" data-n="Kai"></i><i style="background:var(--f-rug)" data-n="Teppich"></i></div>
+    <div class="wall"></div><div class="wall dark"></div>
+    <div class="doors" style="left:12px"><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-free"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-soon"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-booked"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-live"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-locked"/></svg></div>
+    <div class="doors" style="right:12px"><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-free"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-soon"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-booked"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-live"/></svg><svg class="vo-door" viewBox="0 0 11 11"><use href="#door-locked"/></svg></div>
+    <div class="mapkit">
+      <span class="vo-maplabel"><span>Blue Room</span></span>
+      <span style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px"><span class="vo-maplabel"><span>Boardroom<svg class="vo-mark lg meeting" viewBox="0 0 7 7"><use href="#m-camera"/></svg></span></span><span class="vo-maplabel booking"><span>Sprint-Planung bis 15:00</span></span></span>
+      <span class="vo-maplabel desk"><span>Ida Sommer</span></span>
+      <span class="vo-nametag self"><span class="k"><span class="b px"><span><svg class="vo-mark" viewBox="0 0 5 5"><use href="#p-available"/></svg>Ida Sommer (du)</span></span></span></span>
+      <span class="vo-nametag"><span class="b px"><span><svg class="vo-mark dnd" viewBox="0 0 5 5"><use href="#p-dnd"/></svg>Jan Okafor</span></span></span>
+      <span class="vo-nametag"><span class="b px"><span><svg class="vo-mark away" viewBox="0 0 5 5"><use href="#p-away"/></svg>Bea Lindqvist</span></span></span>
+      <span class="vo-nametag"><span class="b px"><span><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg>Ben Okri<svg class="vo-mark cam" viewBox="0 0 5 5"><use href="#p-meeting"/></svg></span></span></span>
+      <span class="vo-nametag"><span class="b px"><span>Ada +3</span></span></span>
+      <span class="vo-ovchip"><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg></span>
+      <span class="vo-ovchip"><svg class="vo-mark dnd" viewBox="0 0 5 5"><use href="#p-dnd"/></svg></span>
+      <span class="vo-ovchip"><svg class="vo-mark away" viewBox="0 0 5 5"><use href="#p-away"/></svg></span>
+      <span class="vo-ovchip"><svg class="vo-mark meeting" viewBox="0 0 5 5"><use href="#p-meeting"/></svg></span>
+      <span class="vo-cursor"></span>
+      <span style="display:inline-flex;gap:12px"><i class="vo-pathdot"></i><i class="vo-pathdot"></i><i class="vo-pathdot"></i></span>
+      <span class="vo-outline" style="display:inline-flex;gap:6px;padding:6px 10px"><svg class="vo-fig" viewBox="0 0 8 14"><use href="#fig-a"/></svg><svg class="vo-fig" viewBox="0 0 8 14"><use href="#fig-b"/></svg></span>
+      <span class="vo-outline other" style="display:inline-flex;gap:6px;padding:6px 10px"><svg class="vo-fig" viewBox="0 0 8 14"><use href="#fig-b"/></svg><svg class="vo-fig" viewBox="0 0 8 14"><use href="#fig-a"/></svg></span>
+      <span class="vo-outline meeting" style="display:inline-flex;gap:6px;padding:6px 10px"><svg class="vo-fig" viewBox="0 0 8 14"><use href="#fig-a"/></svg><svg class="vo-fig" viewBox="0 0 8 14"><use href="#fig-b"/></svg></span>
+      <span class="vo-cursor keys"></span>
+      <svg class="vo-desk" viewBox="0 0 28 20"><use href="#desk-lit"/></svg>
+      <svg class="vo-desk" viewBox="0 0 28 20"><use href="#desk-quiet"/></svg>
+    </div>
+  </div>
+</template>
+
+<template id="tpl">
+  <div class="grid">
+    <section class="block wide"><h2>Das Büro in Ruhe: schwebende Bedienelemente über den Böden der Welt</h2>
+      <div class="world" style="height:400px">
+        <div class="floors"><i style="background:var(--f-oak)" data-n="Eiche"></i><i style="background:var(--f-oak)"></i><i style="background:var(--f-concrete)" data-n="Beton"></i><i style="background:var(--f-terrazzo)" data-n="Terrazzo"></i><i style="background:var(--f-bay1)" data-n="Bucht 1"></i><i style="background:var(--f-bay2)" data-n="Bucht 2"></i><i style="background:var(--f-bay3)" data-n="Bucht 3"></i><i style="background:var(--f-bay4)" data-n="Bucht 4"></i><i style="background:var(--f-green)" data-n="Medienraum"></i><i style="background:var(--f-lawn)" data-n="Rasen"></i></div>
+        <div class="abs" style="left:12px;top:12px"><span class="vo-chrome"><button class="vo-chrome-item" aria-label="Suchen"><svg class="vo-icon"><use href="#i-search"/></svg></button><svg class="vo-brand" viewBox="0 0 8 8" style="width:16px;height:16px;margin:0 4px 0 2px"><use href="#brand"/></svg><span class="vo-officename">Beispiel Büro</span></span></div>
+        <div class="abs" style="right:12px;top:12px"><span class="vo-chrome"><button class="vo-chrome-item"><span class="vo-pile"><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg></span><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg></span><span class="vo-portrait ring"><svg class="face px" viewBox="0 0 16 16"><use href="#face-c"/></svg></span><span class="more">+3</span></span>&nbsp;6 da</button><span class="sep"></span><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-door"/></svg>Räume<i class="vo-live" title="Eine Besprechung läuft"></i></button><span class="sep"></span><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-calendar"/></svg><span style="font:var(--vo-text-mono-body);font-weight:500">14:00</span>&nbsp;Sprint-Planung</button></span></div>
+        <div class="abs" style="left:50%;top:12px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;width:400px"><span class="vo-modeline">Du folgst Bo<button class="vo-btn sm quiet">Nicht mehr folgen</button></span><div class="vo-toast"><svg class="vo-icon"><use href="#i-check"/></svg><span>„Blue Room“ ist gebucht.</span><button class="vo-btn sm quiet">Rückgängig</button><button class="vo-btn sm quiet">Anzeigen</button></div></div>
+        <div class="abs" style="left:16%;top:150px;display:flex;gap:20px;align-items:flex-end"><svg class="vo-desk" viewBox="0 0 28 20" style="width:84px;height:60px"><use href="#desk-lit"/></svg><svg class="vo-desk" viewBox="0 0 28 20" style="width:84px;height:60px"><use href="#desk-quiet"/></svg><svg class="vo-desk" viewBox="0 0 28 20" style="width:84px;height:60px"><use href="#desk-lit"/></svg></div>
+        <div class="abs" style="left:17%;top:214px"><span class="vo-maplabel desk"><span>Ida Sommer</span></span></div>
+        <div class="abs" style="left:54%;top:130px"><span class="vo-outline" style="display:inline-flex;gap:14px;padding:10px 14px 8px;align-items:flex-end"><span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><span class="vo-nametag self"><span class="k"><span class="b px"><span><svg class="vo-mark" viewBox="0 0 5 5"><use href="#p-available"/></svg>Ida Sommer (du)</span></span></span></span><svg class="vo-fig" viewBox="0 0 8 14" style="width:24px;height:42px"><use href="#fig-a"/></svg></span><span style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><span class="vo-nametag"><span class="b px"><span><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg>Bo Lindqvist</span></span></span><svg class="vo-fig" viewBox="0 0 8 14" style="width:24px;height:42px"><use href="#fig-b"/></svg></span></span></div>
+        <div class="abs" style="left:78%;top:170px"><span class="vo-maplabel"><span>Green Library</span></span></div>
+        <div class="abs" style="left:76%;top:210px;display:flex;gap:10px;align-items:center"><i class="vo-pathdot"></i><i class="vo-pathdot"></i><i class="vo-pathdot"></i><span class="vo-cursor"></span></div>
+        <div class="abs" style="right:12px;bottom:12px"><span class="vo-chrome vo-zoom"><button class="vo-chrome-item" aria-label="Näher"><svg class="vo-icon"><use href="#i-plus"/></svg></button><button class="vo-chrome-item" aria-label="Ganzes Büro"><svg class="vo-icon"><use href="#i-fit"/></svg></button><button class="vo-chrome-item" aria-label="Weiter weg"><svg class="vo-icon"><use href="#i-minus"/></svg></button></span></div>
+        <div class="abs" style="left:50%;bottom:12px;transform:translateX(-50%)"><div class="vo-dock"><div class="lower"><button class="vo-chrome-item me" aria-label="Du: Menü"><span class="vo-portrait" style="--cut:var(--vo-color-bg-chrome)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg></span></button><span class="sep"></span><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-dnd"/></svg>Nicht stören</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-desk"/></svg>Zu meinem Platz</button><button class="vo-chrome-item" aria-label="Mehr"><svg class="vo-icon"><use href="#i-more"/></svg></button></div></div></div>
+      </div>
+      <p class="note">In Ruhe ist kein Element gefüllt: kein Blau, kein Weiß. Die hellste Fläche ist der Bildschirm eines besetzten Platzes (warmes Weiß).</p>
+    </section>
+
+    <section class="block wide"><h2>Dock in drei Zuständen</h2>
+      <div class="world" style="padding:16px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:center">
+        <div class="floors"><i style="background:var(--f-concrete)"></i><i style="background:var(--f-concrete)"></i><i style="background:var(--f-concrete)"></i><i style="background:var(--f-oak)"></i><i style="background:var(--f-oak)"></i><i style="background:var(--f-oak)"></i><i style="background:var(--f-bay2)"></i><i style="background:var(--f-bay2)"></i><i style="background:var(--f-bay2)"></i><i style="background:var(--f-bay2)"></i></div>
+        <div class="vo-dock" style="position:relative"><div class="lower"><button class="vo-chrome-item me"><span class="vo-portrait" style="--cut:var(--vo-color-bg-chrome)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg><svg class="vo-mark dnd" viewBox="0 0 5 5"><use href="#p-dnd"/></svg></span><span class="vo-badge corner">3</span></button><span class="sep"></span><button class="vo-chrome-item" aria-pressed="true"><svg class="vo-icon"><use href="#i-dnd"/></svg>Nicht stören</button><button class="vo-chrome-item is-hover"><svg class="vo-icon"><use href="#i-desk"/></svg>Zu meinem Platz</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-more"/></svg></button></div></div>
+        <div class="vo-dock" style="position:relative"><div class="upper"><span class="vo-pile" style="--cut:var(--vo-color-bg-chrome)"><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg></span></span><span class="t"><b>Gespräch mit Bo</b></span><button class="vo-btn primary lg"><svg class="vo-icon"><use href="#i-meet"/></svg>In Teams sprechen</button></div><div class="lower"><button class="vo-chrome-item me"><span class="vo-portrait" style="--cut:var(--vo-color-bg-chrome)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg></span></button><span class="sep"></span><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-hand"/></svg>Hand heben</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-dnd"/></svg>Nicht stören</button><span class="sep"></span><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-lock"/></svg>Sperren</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-leave"/></svg>Verlassen</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-more"/></svg></button></div></div>
+        <div class="vo-dock" style="position:relative"><div class="upper"><span class="vo-pile" style="--cut:var(--vo-color-bg-chrome)"><span class="vo-portrait ring"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg></span><span class="vo-portrait ring"><svg class="face px" viewBox="0 0 16 16"><use href="#face-c"/></svg></span></span><span class="t"><b>Gespräch mit Bo und Cy</b><small>Du bist in der Besprechung · 2 drin</small></span><button class="vo-btn lg">Teams erneut öffnen</button></div><div class="lower"><button class="vo-chrome-item me"><span class="vo-portrait" style="--cut:var(--vo-color-bg-chrome)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg><svg class="vo-mark meeting" viewBox="0 0 5 5"><use href="#p-meeting"/></svg></span></button><span class="sep"></span><button class="vo-chrome-item" aria-pressed="true"><svg class="vo-icon"><use href="#i-hand"/></svg>Hand heben</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-dnd"/></svg>Nicht stören</button><span class="sep"></span><button class="vo-chrome-item" aria-pressed="true"><svg class="vo-icon"><use href="#i-lock"/></svg>Sperren</button><button class="vo-chrome-item"><svg class="vo-icon"><use href="#i-leave"/></svg>Verlassen</button></div></div>
+      </div>
+      <p class="note">Links: in Ruhe, „Nicht stören“ an (Teal-Fläche, Strich, kräftige Schrift). Mitte: jemand steht bei dir, der eine gefüllte Knopf. Rechts: du bist in der Besprechung, nichts ist gefüllt.</p>
+    </section>
+
+    <section class="block wide"><h2>Auf der Karte: Tag, Abend, Plan (die drei Welten nebeneinander, auf jedem Blatt gleich). Böden von links: Eiche, Beton, Terrazzo, vier Team-Buchten, Medienraum, Kai, Boardroom-Teppich; Wand: neutral und Tafel</h2>
+      <div class="worlds">
+        <div><h3>Tag (light, teams-light)</h3><div data-kit data-theme="light"></div></div>
+        <div><h3>Abend (dark, teams-dark)</h3><div data-kit data-theme="dark"></div></div>
+        <div><h3>Plan (contrast)</h3><div data-kit data-theme="contrast"></div></div>
+      </div>
+      <p class="note">Oben: Türschilder frei · bald · gebucht · Besprechung läuft · gesperrt, auf heller und dunkler Wand. Darunter: Raumname, Raum mit laufender Buchung, Platzname, Namensschilder (du, nicht stören, abwesend, in Besprechung, Gruppe), Marken ohne Schild, Ziel, Weg, eigenes und fremdes Gespräch, Gespräch mit laufender Besprechung, Ziel bei Tastaturbedienung, besetzter und leerer Platz.</p>
+    </section>
+
+    <section class="block"><h2>Bereich „Personen“ (Pane)</h2>
+      <div class="vo-pane">
+        <header><h3>Personen</h3><button class="vo-iconbtn" aria-label="Gast einladen"><svg class="vo-icon"><use href="#i-guest"/></svg></button><button class="vo-iconbtn" aria-label="Schließen"><svg class="vo-icon"><use href="#i-close"/></svg></button></header>
+        <div class="body">
+          <div class="vo-search" style="margin:0 0 4px"><svg class="vo-icon sm"><use href="#i-search"/></svg><input class="vo-input" placeholder="Filtern"></div>
+          <div class="vo-sectionhead">Im Büro<span>3</span></div>
+          <ul class="vo-list">
+            <li class="vo-rowitem is-selected"><span class="vo-portrait" style="--cut:var(--vo-color-bg-selected)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg></span><span class="t"><b>Ida Sommer (du)</b><small>Lobby</small></span></li>
+            <li class="vo-rowitem is-hover"><span class="vo-portrait" style="--cut:var(--vo-color-bg-hover)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg><svg class="vo-mark meeting" viewBox="0 0 5 5"><use href="#p-meeting"/></svg></span><span class="t"><b>Marek Olsen</b><small>Blue Room · in Besprechung</small></span><button class="vo-iconbtn" aria-label="Hingehen"><svg class="vo-icon"><use href="#i-walk"/></svg></button></li>
+            <li class="vo-rowitem"><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-c"/></svg><svg class="vo-mark dnd" viewBox="0 0 5 5"><use href="#p-dnd"/></svg></span><span class="t"><b>Jan Okafor</b><small>Nicht stören · Lapis</small></span></li>
+          </ul>
+          <div class="vo-sectionhead">Nicht da<span>27</span></div>
+          <ul class="vo-list">
+            <li class="vo-rowitem compact"><span class="vo-portrait xs absent"><svg class="face" viewBox="0 0 16 16"><use href="#face-b"/></svg></span><span class="t"><b style="font-weight:400">Alma Muster</b></span><span class="meta">Garnet</span></li>
+            <li class="vo-rowitem compact"><span class="vo-portrait xs absent"><svg class="face" viewBox="0 0 16 16"><use href="#face-c"/></svg></span><span class="t"><b style="font-weight:400">Bruno Muster</b></span><span class="meta">Lapis</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" style="grid-column:span 2"><h2>Bereich „Raum buchen“: Kopf mit Zurück, Segmente, Auswahlzeilen mit Tagesleiste, fester Fuß</h2>
+      <div class="vo-pane booking">
+        <header><button class="vo-iconbtn" aria-label="Zurück zu Räume"><svg class="vo-icon"><use href="#i-back"/></svg></button><h3>Raum buchen</h3><button class="vo-iconbtn" aria-label="Schließen"><svg class="vo-icon"><use href="#i-close"/></svg></button></header>
+        <div class="body form">
+          <div class="vo-grouplabel">Wann</div>
+          <div class="row" style="margin:0"><div class="vo-seg" role="radiogroup"><button role="radio" aria-checked="true">Heute</button><button role="radio" aria-checked="false">Morgen</button><button role="radio" aria-checked="false">Datum …</button></div></div>
+          <div class="row" style="margin:0"><select class="vo-select" style="width:104px;font:var(--vo-text-mono-body);font-weight:500"><option>14:00</option></select><div class="vo-seg" role="radiogroup"><button role="radio" aria-checked="false">15</button><button role="radio" aria-checked="true">30</button><button role="radio" aria-checked="false">45</button><button role="radio" aria-checked="false">60</button></div><span style="color:var(--vo-color-text-muted)">Min.</span></div>
+          <div class="vo-grouplabel">Wo<span>frei um 14:00</span></div>
+          <div role="radiogroup">
+            <div class="vo-radio" role="radio" aria-checked="true"><i class="dot"></i><b>Blue Room</b><span class="state">Frei</span><div class="vo-strip"><div class="track"><i class="taken" style="left:23%;width:6%"></i><i class="mine" style="left:58.3%;width:4.2%"></i><i class="asked" style="left:75%;width:8.3%"></i><i class="now" style="left:52%"></i></div></div></div>
+            <div class="vo-radio" role="radio" aria-checked="false"><i class="dot"></i><b>Boardroom</b><span class="state">Frei</span><div class="vo-strip"><div class="track"><i class="taken" style="left:40%;width:10%"></i><i class="mine" style="left:58.3%;width:4.2%"></i><i class="now" style="left:52%"></i></div></div></div>
+            <div class="vo-radio" role="radio" aria-checked="false" aria-disabled="true"><i class="dot"></i><b>Konferenzraum Nord</b><span class="state">Belegt bis 15:00 <button class="vo-btn sm" style="margin-left:6px">ab 15:00</button></span><div class="vo-strip"><div class="track"><i class="taken" style="left:50%;width:16.6%"></i><i class="clash" style="left:58.3%;width:4.2%"></i><i class="now" style="left:52%"></i></div><div class="hours"><span>07</span><span>09</span><span>11</span><span>13</span><span>15</span><span>17</span><span>19</span></div></div></div>
+          </div>
+          <div class="vo-legend"><span><span class="vo-strip"><span class="track" style="display:block;position:relative"><i class="taken"></i></span></span>belegt</span><span><span class="vo-strip"><span class="track" style="display:block;position:relative"><i class="asked"></i></span></span>angefragt</span><span><span class="vo-strip"><span class="track" style="display:block;position:relative"><i class="mine"></i></span></span>deine Zeit</span><span><span class="vo-strip"><span class="track" style="display:block;position:relative"><i class="clash"></i></span></span>überschneidet sich</span></div>
+          <div class="vo-field"><label>Betreff</label><input class="vo-input" value="Besprechung im Raum „Blue Room“"></div>
+        </div>
+        <footer><span>Blue Room · heute 14:00 bis 14:30</span><button class="vo-btn primary">Buchen</button></footer>
+      </div>
+    </section>
+
+    <section class="block"><h2>Schaltflächen und Felder</h2>
+      <div class="row"><button class="vo-btn primary">Buchen</button><button class="vo-btn primary is-hover">Hover</button><button class="vo-btn primary is-pressed">Gedrückt</button><button class="vo-btn primary is-focus">Fokus</button><button class="vo-btn primary" disabled>Aus</button><button class="vo-btn primary is-loading">Buchen</button></div>
+      <div class="row"><button class="vo-btn">Abbrechen</button><button class="vo-btn is-hover">Hover</button><button class="vo-btn is-focus">Fokus</button><button class="vo-btn" disabled>Aus</button><button class="vo-btn quiet">Überspringen</button></div>
+      <div class="row"><button class="vo-btn danger">Entfernen</button><button class="vo-btn danger solid">Konto löschen</button><button class="vo-btn sm">ab 15:00</button><button class="vo-iconbtn" aria-label="Schließen"><svg class="vo-icon"><use href="#i-close"/></svg></button><span class="vo-tooltip">Suchen <kbd>⌘K</kbd></span></div>
+      <div class="row"><div class="vo-field"><label>Betreff</label><input class="vo-input is-focus" value="Design-Review"></div><div class="vo-field error"><label>Beginn</label><input class="vo-input" value="06:15"><small>Liegt in der Vergangenheit.</small></div></div>
+      <div class="row"><div class="vo-field"><label>Sprache</label><select class="vo-select"><option>Automatisch (Deutsch)</option></select></div><div class="vo-field"><label>Aus</label><input class="vo-input" disabled value="Deaktiviert"></div></div>
+      <div class="row"><label class="vo-switch"><input type="checkbox" role="switch" checked>In Teams benachrichtigen</label><label class="vo-switch"><input type="checkbox" role="switch">Aus</label></div>
+      <div class="row"><label class="vo-check"><input type="checkbox" checked>Nach Team gruppieren</label><label class="vo-check"><input type="checkbox">Gäste zeigen</label></div>
+      <div class="row"><span class="vo-tagchip">Mitglied</span><span class="vo-tagchip here"><i></i>Du bist hier</span><span class="vo-tagchip meeting"><svg class="vo-mark" viewBox="0 0 5 5"><use href="#p-meeting"/></svg>Läuft gerade</span><span class="vo-tagchip success">Verbunden</span><span class="vo-tagchip warning">Wartet</span><span class="vo-tagchip danger">Gesperrt</span></div>
+    </section>
+
+    <section class="block"><h2>Porträts, Anwesenheit, Gesichterstapel</h2>
+      <div class="row" style="gap:16px;align-items:flex-end"><span class="vo-portrait xs"><svg class="face" viewBox="0 0 16 16"><use href="#face-a"/></svg></span><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg></span><span class="vo-portrait md"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg><svg class="vo-mark away" viewBox="0 0 5 5"><use href="#p-away"/></svg></span><span class="vo-portrait lg"><svg class="face px" viewBox="0 0 16 16"><use href="#face-c"/></svg></span><span class="vo-portrait absent"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg></span></div>
+      <p class="note">16 · 32 · 48 · 96 px aus einem Ausschnitt von 16 × 16 Bildpunkten; rechts: nicht da.</p>
+      <div class="row" style="gap:14px;margin-top:12px">
+        <span class="row" style="margin:0;gap:6px"><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg>Verfügbar</span>
+        <span class="row" style="margin:0;gap:6px"><svg class="vo-mark away" viewBox="0 0 5 5"><use href="#p-away"/></svg>Abwesend</span>
+        <span class="row" style="margin:0;gap:6px"><svg class="vo-mark dnd" viewBox="0 0 5 5"><use href="#p-dnd"/></svg>Nicht stören</span>
+        <span class="row" style="margin:0;gap:6px"><svg class="vo-mark offline" viewBox="0 0 5 5"><use href="#p-offline"/></svg>Nicht da</span>
+        <span class="row" style="margin:0;gap:6px"><svg class="vo-mark meeting" viewBox="0 0 5 5"><use href="#p-meeting"/></svg>In Besprechung</span>
+      </div>
+      <div class="row" style="gap:14px"><svg class="vo-mark lg meeting" viewBox="0 0 7 7"><use href="#m-camera"/></svg><svg class="vo-mark lg" viewBox="0 0 7 7"><use href="#m-calendar"/></svg><svg class="vo-mark lg" viewBox="0 0 7 7"><use href="#m-lock"/></svg><svg class="vo-mark lg" viewBox="0 0 7 7"><use href="#m-house"/></svg><svg class="vo-mark lg" viewBox="0 0 7 7"><use href="#m-hand"/></svg></div>
+      <div class="row" style="margin-top:12px"><span class="vo-pile" style="--cut:var(--vo-color-bg-surface)"><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg></span><span class="vo-portrait"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg></span><span class="vo-portrait ring"><svg class="face px" viewBox="0 0 16 16"><use href="#face-c"/></svg></span><span class="vo-portrait ring"><svg class="face px" viewBox="0 0 16 16"><use href="#face-a"/></svg></span><span class="more">+2</span></span></div>
+      <p class="note">Ring in Violett: diese Person ist in der Teams-Besprechung.</p>
+      <div class="row" style="margin-top:12px;gap:12px"><svg class="vo-brand" viewBox="0 0 8 8"><use href="#brand"/></svg><svg class="vo-brand" viewBox="0 0 8 8" style="width:16px;height:16px"><use href="#brand"/></svg><span class="note" style="margin:0">Marke (Vorschlag): ein Fenster brennt.</span></div>
+    </section>
+
+    <section class="block"><h2>Profil (Popover mit Zeiger), Menü, Meldungen</h2>
+      <div class="vo-popover pointer"><div class="head"><span class="vo-portrait md"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg></span><span><b>Bo Lindqvist</b><small><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg>Verfügbar · Lobby</small></span></div><div class="row" style="margin:0"><button class="vo-btn primary" style="flex:1"><svg class="vo-icon"><use href="#i-walk"/></svg>Hingehen</button><button class="vo-btn">Winken</button><button class="vo-iconbtn" aria-label="Mehr"><svg class="vo-icon"><use href="#i-more"/></svg></button></div></div>
+      <div class="row" style="align-items:flex-start"><div class="vo-popover menu"><div class="vo-menuitem">Aussehen ändern</div><div class="vo-menuitem is-hover">Mitteilungen<span class="vo-badge">3</span></div><div class="vo-menuitem">Tastenkürzel<kbd>?</kbd></div></div></div>
+      <div class="row"><div class="vo-toast"><svg class="vo-icon"><use href="#i-check"/></svg><span>Bea hat jetzt diesen Platz: Lapis, Platz 7.</span><span class="more">+2</span></div></div>
+      <div class="row"><div class="vo-toast error"><svg class="vo-icon"><use href="#i-warn"/></svg><span>Das Büro hat nicht geantwortet.</span><button class="vo-btn sm quiet">Erneut</button><button class="vo-iconbtn" style="width:28px;height:28px" aria-label="Schließen"><svg class="vo-icon sm"><use href="#i-close"/></svg></button></div></div>
+      <div class="row"><span class="vo-modeline warning"><svg class="vo-icon sm"><use href="#i-warn"/></svg>Keine Verbindung. Neuer Versuch läuft.&nbsp;&nbsp;</span></div>
+      <div class="vo-banner danger"><svg class="vo-icon"><use href="#i-warn"/></svg><span>Der Raum ist in dieser Zeit schon gebucht.</span></div>
+    </section>
+
+    <section class="block" style="grid-column:span 2"><h2>Suche (Befehlspalette), Dialog, Blatt in zwei Höhen</h2>
+      <div class="vo-scrim" style="margin-bottom:12px"><div class="vo-palette">
+        <div class="q"><svg class="vo-icon"><use href="#i-search"/></svg><input value="bo" aria-label="Suchen"><kbd>Esc</kbd></div>
+        <div class="res">
+          <div class="vo-sectionhead">Personen</div>
+          <div class="vo-rowitem is-selected"><span class="vo-portrait" style="--cut:var(--vo-color-bg-selected)"><svg class="face px" viewBox="0 0 16 16"><use href="#face-b"/></svg><svg class="vo-mark available" viewBox="0 0 5 5"><use href="#p-available"/></svg></span><span class="t"><b>Bo Lindqvist</b></span><small>Lobby</small><kbd>↵</kbd></div>
+          <div class="vo-sectionhead">Räume</div>
+          <div class="vo-rowitem"><svg class="vo-icon" style="margin:0 6px;color:var(--vo-color-text-muted)"><use href="#i-door"/></svg><span class="t"><b style="font:var(--vo-text-mono-body)">Boardroom</b></span><small>Frei</small></div>
+          <div class="vo-sectionhead">Aktionen</div>
+          <div class="vo-rowitem"><svg class="vo-icon" style="margin:0 6px;color:var(--vo-color-text-muted)"><use href="#i-calendar"/></svg><span class="t"><b style="font-weight:400">Raum buchen</b></span></div>
+        </div>
+        <div class="hint"><span><kbd>↵</kbd> öffnen</span><span><kbd>⇧↵</kbd> hingehen</span></div>
+      </div></div>
+      <div class="row" style="align-items:flex-start;gap:16px">
+        <div class="vo-scrim" style="flex:1 1 300px"><div class="vo-dialog" role="dialog"><h3>Mitglied entfernen?</h3><p>Alma Muster verliert den Zugang zum Büro und ihren Platz.</p><footer><button class="vo-btn">Abbrechen</button><button class="vo-btn danger solid">Entfernen</button></footer></div></div>
+        <div class="vo-phone"><div class="vo-sheet half"><button class="handle" aria-label="Ganz öffnen"></button><b>Personen</b><i></i><i></i><i></i></div></div>
+        <div class="vo-phone"><div class="vo-sheet full"><button class="handle" aria-label="Halb öffnen"></button><b>Personen</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      </div>
+    </section>
+
+    <section class="block"><h2>Zustandsseite</h2>
+      <div class="vo-state"><div class="art"></div><h3>Du bist im Wartebereich</h3><p>Das Team wurde benachrichtigt. Sobald dich jemand einlässt, öffnet sich das Büro.</p><div class="row"><button class="vo-btn primary lg">Erneut versuchen</button><button class="vo-btn lg quiet">Im Browser öffnen</button></div><details><summary>Details für die Verwaltung</summary>Code: no-answer</details><span class="lang"><b>Deutsch</b> · English</span></div>
+    </section>
+
+    <section class="block" style="grid-column:span 2"><h2>Schrift</h2>
+      <div class="type">
+        <div><code>display 24/32</code><span style="font:var(--vo-text-display);letter-spacing:var(--vo-tracking-title)">Das Büro wird geöffnet</span></div>
+        <div><code>title 20/28</code><span style="font:var(--vo-text-title);letter-spacing:var(--vo-tracking-title)">Mitglied entfernen?</span></div>
+        <div><code>subtitle 16/22</code><span style="font:var(--vo-text-subtitle)">Raum buchen</span></div>
+        <div><code>body 14/20</code><span>Stell dich neben jemanden, dann erscheint im Dock euer Gespräch.</span></div>
+        <div><code>body-strong</code><span style="font:var(--vo-text-body-strong)">In Teams sprechen</span></div>
+        <div><code>caption 12/16</code><span style="font:var(--vo-text-caption);color:var(--vo-color-text-muted)">Zuletzt gesehen: 22.12.2026, 15:27</span></div>
+        <div><code>caption-xs 10/14</code><span style="font:var(--vo-text-caption-xs)">12</span></div>
+        <div><code>mono-body 13/20</code><span style="font:var(--vo-text-mono-body);letter-spacing:var(--vo-tracking-mono)">Konferenzraum Nord</span></div>
+        <div><code>mono-caption</code><span style="font:var(--vo-text-mono-caption)">09:45 bis 10:30 · ⌘K</span></div>
+      </div>
+    </section>
+
+    <section class="block wide"><h2>Farbe</h2><div class="swatches" data-swatches></div></section>
+  </div>
+</template>
+
+<script>
+const THEMES = [
+  ['light', '', 'Hell (Browser, Aya) · Welt: Tag'], ['dark', '', 'Dunkel (Browser, Aya) · Welt: Abend'], ['contrast', '', 'Hoher Kontrast · Welt: Plan'],
+  ['light', 'teams', 'In Teams: Standard · Welt: Tag'], ['dark', 'teams', 'In Teams: Dunkel · Welt: Abend'],
+];
+const TOKENS = ['bg-page','bg-chrome','bg-chrome-hover','bg-chrome-pressed','border-chrome','bg-surface','bg-raised','bg-subtle','bg-hover','bg-pressed','bg-selected','text-default','text-muted','text-subtle','text-disabled','border-hairline','border-surface','border-control','action-primary','action-primary-hover','action-primary-pressed','action-primary-edge','action-primary-text','action-strong','here-fill','here-text','here-tint','here-tint-chrome','meeting-fill','meeting-text','meeting-tint','success-text','success-bg','warning-text','warning-bg','danger-text','danger-bg','danger-fill','presence-available','presence-away','presence-dnd','presence-offline','presence-meeting','focus-ring'];
+const out = document.getElementById('out'), nav = document.getElementById('nav'), tpl = document.getElementById('tpl'), kit = document.getElementById('worldkit');
+// ?t=2 shows one theme only; &y=900 shifts the page up (used for screenshots)
+const Q = new URLSearchParams(location.search);
+if (Q.has('y')) { document.body.style.marginTop = '-' + Q.get('y') + 'px'; nav.style.display = 'none'; }
+THEMES.forEach(([theme, host, title], i) => {
+  if (Q.has('t') && Q.get('t') !== String(i)) return;
+  const sheet = document.createElement('section');
+  sheet.className = 'sheet'; sheet.id = 't' + i; sheet.dataset.theme = theme; if (host) sheet.dataset.host = host;
+  sheet.innerHTML = '<h1>' + title + '</h1><p class="lead">data-theme="' + theme + '"' + (host ? ' data-host="' + host + '"' : '') + '</p>';
+  sheet.appendChild(tpl.content.cloneNode(true));
+  out.appendChild(sheet);
+  sheet.querySelectorAll('[data-kit]').forEach(k => k.appendChild(kit.content.cloneNode(true)));
+  const box = sheet.querySelector('[data-swatches]'), cs = getComputedStyle(sheet);
+  for (const t of TOKENS) {
+    const d = document.createElement('div'); d.className = 'sw';
+    d.innerHTML = '<i style="--c:var(--vo-color-' + t + ')"></i><span>' + t + '<br>' + cs.getPropertyValue('--vo-color-' + t).trim() + '</span>';
+    box.appendChild(d);
+  }
+  const a = document.createElement('a'); a.href = '#t' + i; a.textContent = title; nav.appendChild(a);
+});
+</script>
+</body>
+</html>

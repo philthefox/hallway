@@ -1,0 +1,4 @@
+#!/bin/sh
+# Enable once per clone: git config core.hooksPath .githooks
+# Set TENANT_DENYLIST to a private word list outside the repository to check it as well.
+exec node scripts/check-no-tenant-data.mjs --staged

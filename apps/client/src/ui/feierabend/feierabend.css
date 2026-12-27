@@ -1,0 +1,58 @@
+/* "Feierabend" (docs/architecture/08-presence-end-of-day.md): the evening scrim, the self card and its slim bar, the door's bubble, the evening hint, the morning greeting. */
+.vo-fa-scrim { position: absolute; inset: 0; z-index: var(--vo-layer-map-overlay); background: var(--vo-color-scrim); pointer-events: none !important; }
+
+.vo-fa-card {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: var(--vo-layer-chrome);
+  display: grid; justify-items: start; gap: var(--vo-space-xs);
+  width: min(360px, calc(100% - 2 * var(--vo-gutter))); padding: var(--vo-space-lg);
+  background: var(--vo-color-bg-raised); color: var(--vo-color-text-default);
+  border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-elevation-3);
+  animation: vo-pop-in var(--vo-duration-normal) var(--vo-easing-enter) backwards;
+}
+.vo-fa-glyph { display: inline-flex; color: var(--vo-color-text-muted); }
+.vo-fa-title { margin: 0; font: var(--vo-text-title, var(--vo-text-body-strong)); }
+.vo-fa-body { margin: 0; font: var(--vo-text-body); line-height: 1.4; color: var(--vo-color-text-muted); }
+.vo-fa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-xs); margin-top: var(--vo-space-xs); }
+
+.vo-fa-bar {
+  position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--vo-chrome-height) + 2 * var(--vo-gutter)); z-index: var(--vo-layer-chrome);
+  display: flex; align-items: center; gap: var(--vo-space-xs); max-width: calc(100% - 2 * var(--vo-gutter));
+  padding: var(--vo-space-2xs) var(--vo-space-2xs) var(--vo-space-2xs) var(--vo-space-sm);
+  background: var(--vo-color-bg-raised); color: var(--vo-color-text-default);
+  border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-pill); box-shadow: var(--vo-elevation-3);
+  font: var(--vo-text-body);
+}
+.vo-fa-bar-text { white-space: nowrap; }
+/* Walking keys while out: the button says it is the way back, with one short shake. */
+.vo-btn.is-nudged { animation: vo-fa-nudge 300ms ease-in-out; }
+@keyframes vo-fa-nudge { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+
+.vo-fa-door {
+  position: absolute; z-index: var(--vo-layer-chrome); translate: -50% calc(-100% - 8px);
+  display: grid; gap: var(--vo-space-2xs); padding: var(--vo-space-sm);
+  background: var(--vo-color-bg-raised); color: var(--vo-color-text-default);
+  border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-container); box-shadow: var(--vo-elevation-3);
+  animation: vo-pop-in var(--vo-duration-fast) var(--vo-easing-enter) backwards;
+}
+.vo-fa-door--free { left: 50%; bottom: calc(var(--vo-chrome-height) + 3 * var(--vo-gutter)); translate: -50% 0; }
+.vo-fa-door-text { margin: 0; font: var(--vo-text-body-strong, var(--vo-text-body)); }
+
+.vo-fa-hint {
+  position: absolute; left: var(--vo-gutter); bottom: calc(var(--vo-chrome-height) + 2 * var(--vo-gutter)); z-index: var(--vo-layer-chrome);
+  display: grid; gap: var(--vo-space-2xs); width: min(300px, calc(100% - 2 * var(--vo-gutter))); padding: var(--vo-space-sm);
+  background: var(--vo-color-bg-raised); color: var(--vo-color-text-default);
+  border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-container); box-shadow: var(--vo-elevation-3);
+  animation: vo-pop-in var(--vo-duration-fast) var(--vo-easing-enter) backwards;
+}
+.vo-fa-hint-text { display: flex; gap: var(--vo-space-2xs); align-items: flex-start; margin: 0; font: var(--vo-text-body); line-height: 1.35; }
+
+.vo-fa-greeting {
+  position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--vo-chrome-height) + 2 * var(--vo-gutter)); z-index: var(--vo-layer-chrome);
+  margin: 0; padding: var(--vo-space-2xs) var(--vo-space-sm); border-radius: var(--vo-radius-pill);
+  background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); box-shadow: var(--vo-elevation-2, var(--vo-elevation-3));
+  font: var(--vo-text-body); pointer-events: none !important;
+  animation: vo-pop-in var(--vo-duration-normal) var(--vo-easing-enter) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) { .vo-fa-scrim, .vo-fa-card, .vo-fa-door, .vo-fa-hint, .vo-fa-greeting, .vo-btn.is-nudged { animation: none; } }
+[data-motion='reduced'] :is(.vo-fa-scrim, .vo-fa-card, .vo-fa-door, .vo-fa-hint, .vo-fa-greeting, .vo-btn.is-nudged) { animation: none; }

@@ -1,0 +1,30 @@
+/* The style sheet of the package `ui/hints`. Classes `.vo-*` only, values from tokens.css only. */
+
+/* A hint: a small note next to what it is about. Placed in px from the origin of the map area by its script. */
+.vo-hint {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(296px, calc(100vw - 2 * var(--vo-gutter)));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--vo-space-xs) var(--vo-space-sm);
+  padding: var(--vo-space-md) var(--vo-space-sm) var(--vo-space-xs) var(--vo-space-md);
+  border: var(--vo-border-width-surface) solid var(--vo-color-border-surface);
+  border-radius: var(--vo-radius-overlay);
+  background: var(--vo-color-bg-raised);
+  color: var(--vo-color-text-default);
+  box-shadow: var(--vo-elevation-3);
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--vo-duration-normal), left var(--vo-duration-normal), top var(--vo-duration-normal);
+}
+.vo-hint.is-placed { visibility: visible; opacity: 1; }
+.vo-hint.is-followed { opacity: 0; }
+.vo-hint-text { grid-column: 1 / -1; grid-row: 1; margin: 0; font: var(--vo-text-body); }
+.vo-hint-count { grid-column: 1; grid-row: 2; margin: 0; font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+/* Big enough for a finger wherever controls are (a coarse pointer, a map area under 640 px): the token says how big that is. */
+.vo-hint-skip { grid-column: 2; grid-row: 2; min-width: var(--vo-target-min); min-height: max(var(--vo-target-min), var(--vo-control-height-sm)); }
+
+:root[data-motion='reduced'] .vo-hint { transition: none; }

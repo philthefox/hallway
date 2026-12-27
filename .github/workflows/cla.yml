@@ -1,0 +1,43 @@
+# CLA Assistant Lite: asks every contributor to sign CLA.md once, by a comment on their pull request.
+# Signatures are stored as JSON in the branch `cla-signatures` of this repository, so the workflow
+# needs nothing but the built-in GITHUB_TOKEN. Create the branch once (an empty orphan branch is
+# enough), or let the action create it on the first signature.
+name: CLA
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions: {}
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    # Only what the action needs: comments on pull requests, a status, and the signatures branch.
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      statuses: write
+    if: >-
+      (github.event_name == 'pull_request_target') ||
+      (github.event.issue.pull_request && (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+    steps:
+      - name: CLA Assistant
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: signatures/cla.json
+          path-to-document: https://github.com/philthefox/hallway/blob/main/CLA.md
+          branch: cla-signatures
+          allowlist: philthefox,dependabot[bot],github-actions[bot]
+          custom-notsigned-prcomment: >-
+            Thank you for your contribution. Before it can be merged, please sign the
+            [Hallway Contributor License Agreement](https://github.com/philthefox/hallway/blob/main/CLA.md)
+            by replying to this pull request with the sentence below. You only need to do this once.
+          custom-pr-sign-comment: I have read the CLA Document and I hereby sign the CLA
+          custom-allsigned-prcomment: All contributors have signed the CLA. Thank you.
+          lock-pullrequest-aftermerge: false

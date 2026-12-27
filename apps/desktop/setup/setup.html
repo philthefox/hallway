@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hallway</title>
+  <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <main class="card">
+    <img class="logo" src="symbol.svg" alt="" width="56" height="56">
+    <h1 id="title" data-t="title">Welcome to Hallway</h1>
+    <p id="lead" data-t="lead">Enter the address of your office. You get it from whoever runs Hallway in your organisation.</p>
+    <form id="form" novalidate>
+      <label for="url" data-t="label">Office address</label>
+      <input id="url" name="url" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://hallway.example.com" required data-testid="setup-url">
+      <p id="problem" class="problem" role="alert" hidden data-testid="setup-problem"></p>
+      <div class="actions">
+        <button type="button" id="cancel" class="secondary" hidden data-t="cancel" data-testid="setup-cancel">Cancel</button>
+        <button type="button" id="anyway" class="secondary" hidden data-t="anyway" data-testid="setup-anyway">Use it anyway</button>
+        <button type="submit" id="save" data-t="save" data-testid="setup-save">Continue</button>
+      </div>
+    </form>
+    <p class="fine" id="version"></p>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

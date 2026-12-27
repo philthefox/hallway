@@ -1,0 +1,194 @@
+/*
+ * Einstellungen: the full view, its sections, and the inside of the dialogs that stay dialogs.
+ * Outside the map area, so the widths are window queries: 819 for one page at a
+ * time, 639 for lines that stack.
+ */
+
+/* ---- the frame ---- */
+.vo-full { position: fixed; inset: 0; z-index: var(--vo-layer-full); display: flex; flex-direction: column; background: var(--vo-color-bg-page); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-full:focus { outline: none; }
+.vo-full-head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--vo-space-xs); height: var(--vo-full-header); padding: 0 var(--vo-space-md); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); background: var(--vo-color-bg-surface); }
+.vo-full-head > :first-child { justify-self: start; }
+.vo-full-head > :last-child:not(:first-child):not(.vo-full-title) { justify-self: end; }
+.vo-full-title { margin: 0; font: var(--vo-text-subtitle); letter-spacing: var(--vo-tracking-title); white-space: nowrap; }
+.vo-full-main { flex: 1; min-height: 0; display: flex; justify-content: center; }
+
+.vo-full-nav { flex: none; width: var(--vo-full-nav); display: flex; flex-direction: column; gap: var(--vo-space-lg); padding: var(--vo-space-xl) var(--vo-space-xs) var(--vo-space-md); overflow-y: auto; border-right: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-full-group { display: flex; flex-direction: column; gap: var(--vo-space-4xs); }
+.vo-full-grouphead { padding: 0 var(--vo-space-sm) var(--vo-space-3xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-subtle); }
+.vo-full-link { display: flex; align-items: center; width: 100%; min-height: var(--vo-control-height-md); margin: 0; padding: var(--vo-space-3xs) var(--vo-space-sm); border: 0; border-radius: var(--vo-radius-control); background: transparent; color: var(--vo-color-text-muted); font: var(--vo-text-body); text-align: left; cursor: pointer; }
+.vo-full-link:hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-full-link:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-full-link.is-selected { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); font: var(--vo-text-body-strong); }
+.vo-full-foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-3xs); padding: var(--vo-space-md) var(--vo-space-sm) 0; border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-full-who { font: var(--vo-text-caption); color: var(--vo-color-text-muted); overflow-wrap: anywhere; }
+.vo-full-foot .vo-btn { margin-left: calc(-1 * var(--vo-space-md)); }
+
+.vo-full-content { flex: 1; min-width: 0; max-width: calc(var(--vo-full-content) + 2 * var(--vo-space-3xl)); overflow-y: auto; padding: var(--vo-space-2xl) var(--vo-space-3xl) var(--vo-space-5xl); }
+.vo-full-content:focus { outline: none; }
+.vo-full-content:focus-visible { box-shadow: var(--vo-focus-shadow-inset); }
+.vo-full-column { max-width: var(--vo-full-content); display: flex; flex-direction: column; gap: var(--vo-space-lg); }
+.vo-full-column > .vo-seg { align-self: flex-start; }
+.vo-full-heading { margin: 0; font: var(--vo-text-title); letter-spacing: var(--vo-tracking-title); }
+
+@media (max-width: 819px) {
+  .vo-full--nav .vo-full-content, .vo-full--section .vo-full-nav { display: none; }
+  .vo-full-nav { width: 100%; border-right: 0; padding: var(--vo-space-lg) var(--vo-space-md) calc(var(--vo-space-lg) + env(safe-area-inset-bottom)); }
+  .vo-full-link { min-height: var(--vo-control-height-lg); font: var(--vo-text-subtitle); color: var(--vo-color-text-default); }
+  .vo-full-link.is-selected { background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-subtitle); }
+  .vo-full-content { max-width: none; padding: var(--vo-space-lg) var(--vo-space-lg) calc(var(--vo-space-4xl) + env(safe-area-inset-bottom)); }
+  .vo-full-column { margin: 0 auto; }
+  .vo-full-head { grid-template-columns: 1fr auto; }
+  /* Out of sight, not out of the page: the heading of the section is one level below it, and the view is named by it. */
+  .vo-full--section .vo-full-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; }
+}
+
+/* ---- what sections are made of ---- */
+.vo-set-block { display: flex; flex-direction: column; gap: var(--vo-space-xs); padding-top: var(--vo-space-lg); border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-set-head { margin: 0; font: var(--vo-text-caption-strong); color: var(--vo-color-text-subtle); }
+/* The look of the office inside "Lebendiges Büro": a part of its own, below the switches of the busy things. */
+.vo-ambience { display: flex; flex-direction: column; gap: var(--vo-space-xs); margin-top: var(--vo-space-lg); }
+.vo-set-head--sub { color: var(--vo-color-text-default); }
+.vo-set-note { margin: 0; color: var(--vo-color-text-muted); font: var(--vo-text-body); }
+.vo-set-count { flex: 1; color: var(--vo-color-text-muted); font: var(--vo-text-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vo-set-empty { margin: 0; padding: var(--vo-space-md); display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-xs); border-radius: var(--vo-radius-container); background: var(--vo-color-bg-subtle); color: var(--vo-color-text-default); }
+.vo-set-empty > p { margin: 0; }
+.vo-set-what { margin: 0; padding-left: var(--vo-space-xl); list-style: disc; display: flex; flex-direction: column; gap: var(--vo-space-3xs); color: var(--vo-color-text-default); }
+
+.vo-set-line { display: flex; align-items: center; gap: var(--vo-space-lg); min-height: var(--vo-row-2); }
+.vo-set-line > .vo-switch { flex: 1; }
+.vo-set-line-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--vo-space-4xs); }
+.vo-set-line-title { font: var(--vo-text-body-strong); }
+.vo-set-line-hint { color: var(--vo-color-text-muted); }
+.vo-set-line-control { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-xs); max-width: 50%; }
+.vo-set-line-control > .vo-select { width: auto; }
+
+.vo-set-links { margin: 0; display: flex; flex-wrap: wrap; gap: var(--vo-space-lg); font: var(--vo-text-caption); }
+.vo-set-links a, .vo-set-link { margin: 0; padding: 0; border: 0; background: transparent; color: var(--vo-color-action-primary-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.vo-set-link:hover { border: 0; color: var(--vo-color-text-default); }
+.vo-set-links a:focus-visible, .vo-set-link:focus-visible { outline: none; border-radius: var(--vo-radius-tag); box-shadow: var(--vo-focus-shadow); }
+
+/* Lists: members, guests, desks, rooms, switches. */
+.vo-set-list { list-style: none; margin: 0; padding: 0; }
+.vo-set-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-xs) var(--vo-space-md); min-height: var(--vo-row-2); padding: var(--vo-space-xs) 0; border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-set-item-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--vo-space-4xs); }
+.vo-set-item-head { display: flex; align-items: center; gap: var(--vo-space-2xs); min-width: 0; }
+.vo-set-item-title { min-width: 0; font: var(--vo-text-body-strong); overflow-wrap: anywhere; }
+.vo-set-item-meta { color: var(--vo-color-text-muted); font: var(--vo-text-caption); overflow-wrap: anywhere; }
+.vo-set-item-actions { flex: none; display: flex; flex-wrap: wrap; gap: var(--vo-space-2xs); }
+/* The long list counts with this height (MEMBER_H in Members.tsx): one line each for name and facts, nothing wraps. */
+.vo-set-item--member { flex-wrap: nowrap; height: 64px; min-height: 0; padding: 0; overflow: hidden; }
+.vo-set-item--member .vo-set-item-title, .vo-set-item--member .vo-set-item-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.vo-set-item--member.is-blocked .vo-set-item-title { color: var(--vo-color-text-muted); }
+.vo-set-tag { flex: none; padding: 0 var(--vo-space-2xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-tag); color: var(--vo-color-text-muted); font: var(--vo-text-caption-strong); white-space: nowrap; }
+.vo-set-tag--warn { border-color: currentColor; color: var(--vo-color-warning-text); }
+.vo-set-search { display: flex; align-items: center; gap: var(--vo-space-md); }
+.vo-set-search > .vo-input { flex: 1; }
+.vo-set-search > .vo-set-count { flex: none; }
+.vo-set-onoff { flex: none; display: inline-flex; align-items: center; gap: var(--vo-space-xs); color: var(--vo-color-text-muted); font: var(--vo-text-caption-strong); cursor: pointer; }
+.vo-set-room { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-xs); }
+.vo-set-room > .vo-input { flex: 1 1 220px; width: auto; }
+.vo-set-room > .vo-problem { flex: 1 1 100%; }
+/* The former addresses of the room's mailbox: a line of their own under the main address. */
+.vo-set-room > .vo-field { flex: 1 1 100%; }
+.vo-set-check { display: inline-flex; align-items: center; gap: var(--vo-space-2xs); white-space: nowrap; cursor: pointer; }
+.vo-set-check > input { width: 16px; height: 16px; min-width: 0; margin: 0; padding: 0; accent-color: var(--vo-color-action-primary); }
+
+/* A short form in a row, and a link that was just made. */
+.vo-set-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--vo-space-md); }
+.vo-set-field { display: flex; flex-direction: column; gap: var(--vo-space-3xs); min-width: 160px; font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-set-field--number { min-width: 0; width: 140px; }
+.vo-set-made { display: flex; flex-direction: column; gap: var(--vo-space-xs); padding: var(--vo-space-md); border-radius: var(--vo-radius-container); background: var(--vo-color-bg-subtle); }
+.vo-set-made-title { margin: 0; font: var(--vo-text-body-strong); }
+.vo-set-copy { display: flex; gap: var(--vo-space-xs); }
+.vo-set-copy > .vo-input { flex: 1; }
+.vo-set-more { display: flex; }
+
+/* The activity log, and what was said in passing. */
+.vo-set-log, .vo-set-log ol { list-style: none; margin: 0; padding: 0; }
+.vo-set-dayhead { position: sticky; top: 0; margin: 0; padding: var(--vo-space-sm) 0 var(--vo-space-2xs); background: var(--vo-color-bg-page); color: var(--vo-color-text-muted); font: var(--vo-text-caption-strong); }
+.vo-set-log li { display: flex; gap: var(--vo-space-md); padding: var(--vo-space-xs) 0; border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-set-log time { flex: none; width: 56px; color: var(--vo-color-text-muted); font: var(--vo-text-mono-caption); line-height: 20px; font-variant-numeric: tabular-nums; }
+.vo-set-log span { min-width: 0; overflow-wrap: anywhere; }
+.vo-set-log code { padding: 0 var(--vo-space-3xs); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-subtle); font: var(--vo-text-mono-caption); }
+
+/* ---- the profile and the outfit ---- */
+.vo-set-me { display: flex; align-items: flex-start; gap: var(--vo-space-xl); }
+.vo-set-me-figure, .vo-look-preview { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--vo-space-md); padding: var(--vo-space-lg); border-radius: var(--vo-radius-surface); background: var(--vo-color-bg-subtle); }
+.vo-set-me-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--vo-space-3xs); }
+.vo-set-me-name { font: var(--vo-text-subtitle); overflow-wrap: anywhere; }
+.vo-set-me-role { color: var(--vo-color-text-muted); }
+.vo-set-me-text > .vo-set-note { margin: var(--vo-space-xs) 0; }
+.vo-look { display: flex; align-items: flex-start; gap: var(--vo-space-xl); }
+.vo-look-preview { position: sticky; top: 0; }
+.vo-look-controls { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--vo-space-md); }
+.vo-look-choice { display: flex; flex-direction: column; gap: var(--vo-space-2xs); }
+.vo-look-label { font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-look-row { display: flex; flex-wrap: wrap; gap: var(--vo-space-2xs); }
+.vo-look-foot { display: flex; justify-content: flex-end; gap: var(--vo-space-xs); padding-top: var(--vo-space-md); border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-swatch { display: inline-block; width: 28px; height: 28px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: var(--vo-border-width-strong) solid var(--vo-color-bg-page); border-radius: var(--vo-radius-pill); box-shadow: 0 0 0 var(--vo-border-width-hairline) var(--vo-color-border-control); cursor: pointer; }
+.vo-swatch:hover { border-color: var(--vo-color-bg-page); box-shadow: 0 0 0 var(--vo-border-width-strong) var(--vo-color-text-muted); }
+.vo-swatch.is-on { box-shadow: 0 0 0 var(--vo-border-width-strong) var(--vo-color-text-default); }
+.vo-swatch:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+i.vo-swatch { cursor: default; }
+.vo-chips { display: flex; flex-wrap: wrap; gap: var(--vo-space-2xs); margin-bottom: var(--vo-space-md); }
+.vo-chip { min-height: var(--vo-control-height-sm); margin: 0; padding: 0 var(--vo-space-sm); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-pill); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-caption); cursor: pointer; }
+.vo-chip:hover { border-color: var(--vo-color-border-control); background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-chip:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-chip[aria-pressed='true'] { border-color: var(--vo-color-action-strong); background: var(--vo-color-action-strong); color: var(--vo-color-text-on-strong); font: var(--vo-text-caption-strong); }
+.vo-set-colours { display: flex; align-items: center; gap: var(--vo-space-md); min-height: var(--vo-row-1); }
+.vo-set-colours > .vo-set-count { flex: none; width: 96px; }
+
+/* ---- keys ---- */
+
+/* ---- the question about Teams, asked once inside Teams: a card at the edge of the map ---- */
+.vo-offer { position: absolute; right: var(--vo-gutter); bottom: calc(var(--vo-dock-upper) + var(--vo-space-2xl)); z-index: var(--vo-layer-chrome); width: min(340px, calc(100% - 2 * var(--vo-gutter))); display: flex; flex-direction: column; gap: var(--vo-space-xs); padding: var(--vo-space-lg); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); box-shadow: var(--vo-elevation-3); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-offer-title { margin: 0; font: var(--vo-text-subtitle); }
+.vo-offer-actions { display: flex; flex-wrap: wrap; gap: var(--vo-space-xs); margin-top: var(--vo-space-3xs); }
+
+@media (max-width: 639px) {
+  .vo-set-line { flex-direction: column; align-items: stretch; gap: var(--vo-space-xs); padding: var(--vo-space-xs) 0; }
+  .vo-set-line-control { max-width: none; }
+  /* MEMBER_H_STACKED in Members.tsx. */
+  .vo-set-item--member { flex-direction: column; align-items: stretch; justify-content: center; gap: var(--vo-space-xs); height: 104px; }
+  .vo-set-item--member > .vo-set-item-text { flex: none; }
+  .vo-set-me, .vo-look { flex-direction: column; align-items: stretch; }
+  .vo-look-preview { position: static; flex-direction: row; justify-content: center; }
+}
+
+/* ---- the catalogue of figures and furniture (Dialogs.tsx) ---- */
+.vo-cat-body { height: 62vh; overflow: auto; padding-right: var(--vo-space-2xs); }
+.vo-cat-body:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-cat figure { display: flex; flex-direction: column; align-items: center; gap: var(--vo-space-2xs); margin: 0; }
+.vo-cat figcaption { display: flex; flex-direction: column; text-align: center; font: var(--vo-text-caption); }
+.vo-cat figcaption small { color: var(--vo-color-text-muted); font: var(--vo-text-caption); }
+.vo-cat-parts { display: flex; flex-wrap: wrap; gap: var(--vo-space-md); }
+.vo-cat-parts figure { padding: var(--vo-space-xs) var(--vo-space-sm); border-radius: var(--vo-radius-surface); background: var(--vo-color-bg-subtle); }
+.vo-cat-pieces { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--vo-space-lg); }
+.vo-cat-pieces figure { justify-content: flex-end; padding: var(--vo-space-sm); border-radius: var(--vo-radius-surface); background: var(--vo-color-bg-subtle); }
+.vo-cat-looks { display: flex; align-items: flex-end; gap: var(--vo-space-xs); }
+.vo-cat-piece { display: block; image-rendering: pixelated; }
+@media (max-width: 639px) {
+  .vo-cat-body { height: auto; max-height: 60vh; }
+}
+
+/* ---- the look of the office: where it is, and its pet ---- */
+.vo-ambience { display: flex; flex-direction: column; gap: var(--vo-space-md); margin-top: var(--vo-space-md); }
+.vo-ambience-group { display: flex; flex-direction: column; gap: var(--vo-space-sm); margin: 0; padding: 0; border: 0; min-width: 0; }
+.vo-ambience-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--vo-space-sm); }
+.vo-ambience-actions { display: flex; justify-content: flex-end; }
+
+/* ---- Aya: connections, the form of one, and what a test said ---------------------------------- */
+.vo-aya-editing { display: block; }
+.vo-aya-form { display: flex; flex-direction: column; gap: var(--vo-space-xs); width: 100%; }
+.vo-aya-form > .vo-set-check { white-space: normal; }
+.vo-aya-test { margin-top: var(--vo-space-2xs); padding: var(--vo-space-2xs) var(--vo-space-xs); border: 1px solid var(--vo-color-border-hairline); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-subtle); color: var(--vo-color-text-default); }
+.vo-aya-test.is-warn { border-color: var(--vo-color-warning-text); background: var(--vo-color-warning-bg); }
+.vo-aya-test p, .vo-aya-test ul { margin: 0; }
+.vo-aya-test ul { padding-left: var(--vo-space-sm); color: var(--vo-color-text-muted); }
+.vo-set-me-name-edit { display: flex; flex-direction: column; gap: var(--vo-space-xs); margin: var(--vo-space-xs) 0; }
+.vo-set-me-name-row { display: flex; gap: var(--vo-space-xs); align-items: center; }
+.vo-set-me-name-row > .vo-input { flex: 1; min-width: 0; max-width: 320px; }
+.vo-set-avatars-outcome { display: flex; flex-direction: column; gap: var(--vo-space-xs); margin-top: var(--vo-space-md); }
+.vo-set-avatars-outcome ul, .vo-problem ul { margin: 0; padding-left: var(--vo-space-lg); }
+.vo-set-directory .vo-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-sm); }

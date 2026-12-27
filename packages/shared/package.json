@@ -1,0 +1,15 @@
+{
+  "name": "@vo/shared",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "msgpackr": "^1.11.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@vo/teams-app",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "package": "tsx --env-file-if-exists=../../.env src/build.ts",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

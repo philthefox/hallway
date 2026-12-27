@@ -1,0 +1,32 @@
+{
+  "name": "hallway",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.1.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "test": "vitest run",
+    "e2e": "pnpm --filter @vo/e2e e2e",
+    "typecheck": "pnpm -r typecheck",
+    "map:build": "pnpm --filter @vo/map-tools build-map",
+    "map:check": "pnpm --filter @vo/map-tools check-map",
+    "build": "pnpm --filter @vo/client build",
+    "load": "pnpm --filter @vo/bots load",
+    "desktop": "pnpm --filter @vo/desktop start",
+    "dummy": "pnpm --filter @vo/bots dummy",
+    "teams:package": "pnpm --filter @vo/teams-app package",
+    "backup": "pnpm --filter @vo/server backup",
+    "check:tenant": "node scripts/check-no-tenant-data.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "fast-check": "^4.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

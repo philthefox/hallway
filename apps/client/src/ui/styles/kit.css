@@ -1,0 +1,213 @@
+/*
+ * The kit: the primitives of ui/kit, one block each (docs/architecture/03-rendering.md). Every value is a token.
+ * A package never overrides a class of this file; a missing variant is asked of the owner of the kit.
+ * Each block sets everything it depends on, because the old style sheet still styles bare
+ * `button`, `input`, `small`, `p` and the headings until it is deleted.
+ */
+
+/* ---- icon, pixel mark ---------------------------------------------------------------------- */
+.vo-icon { flex: none; display: block; width: var(--vo-icon-md); height: var(--vo-icon-md); fill: none; stroke: currentColor; stroke-width: var(--vo-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+.vo-icon--16 { width: var(--vo-icon-sm); height: var(--vo-icon-sm); }
+.vo-icon--24 { width: var(--vo-icon-lg); height: var(--vo-icon-lg); }
+/* The one fill layer of an icon shows only while its control is on: "on" changes the shape, not only the colour. */
+.vo-icon .vo-icon-fill { stroke: none; fill: none; }
+:is([aria-pressed='true'], [aria-checked='true'], .is-on) > .vo-icon .vo-icon-fill { fill: currentColor; fill-opacity: 0.18; }
+
+.vo-mark { flex: none; display: inline-block; width: var(--vo-mark); height: var(--vo-mark); fill: currentColor; shape-rendering: crispEdges; }
+.vo-mark--lg { width: var(--vo-mark-lg); height: var(--vo-mark-lg); }
+.vo-mark--active { color: var(--vo-color-presence-available); }
+.vo-mark--away { color: var(--vo-color-presence-away); }
+.vo-mark--busy { color: var(--vo-color-presence-dnd); }
+.vo-mark--brb { color: var(--vo-color-presence-away); }
+.vo-mark--offline { color: var(--vo-color-presence-offline); }
+.vo-mark--meeting { color: var(--vo-color-presence-meeting); }
+.vo-presence { display: inline-flex; align-items: center; gap: var(--vo-space-2xs); font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+
+/* ---- button -------------------------------------------------------------------------------- */
+.vo-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--vo-space-2xs); min-width: 0; min-height: var(--vo-control-height-md); margin: 0; padding: 0 var(--vo-space-md); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body-strong); text-decoration: none; white-space: nowrap; cursor: pointer; position: relative; }
+.vo-btn:hover { background: var(--vo-color-bg-hover); border-color: var(--vo-color-border-control); color: var(--vo-color-text-on-hover); }
+.vo-btn:active { background: var(--vo-color-bg-pressed); color: var(--vo-color-text-on-hover); transform: translateY(1px); }
+.vo-btn:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-btn:disabled, .vo-btn[aria-disabled='true'] { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); color: var(--vo-color-text-disabled); cursor: default; transform: none; opacity: 1; }
+.vo-btn--filled { background: var(--vo-color-action-primary); border-color: var(--vo-color-action-primary-edge); color: var(--vo-color-text-on-primary); }
+.vo-btn--filled:hover { background: var(--vo-color-action-primary-hover); border-color: var(--vo-color-action-primary-edge); color: var(--vo-color-text-on-primary); }
+.vo-btn--filled:active { background: var(--vo-color-action-primary-pressed); color: var(--vo-color-text-on-primary); }
+.vo-btn--quiet { border-color: transparent; background: transparent; font: var(--vo-text-body); }
+.vo-btn--quiet:hover { border-color: transparent; }
+.vo-btn--danger { color: var(--vo-color-danger-text); }
+.vo-btn--danger.vo-btn--filled:not(:disabled) { background: var(--vo-color-danger-fill); border-color: transparent; color: var(--vo-color-text-on-danger); }
+.vo-btn--s { min-height: var(--vo-control-height-sm); padding: 0 var(--vo-space-sm); border-radius: var(--vo-radius-control-sm); font: var(--vo-text-caption-strong); }
+/* Busy: the label keeps the width, a ring stands in its place. */
+.vo-btn.is-busy { color: transparent; pointer-events: none; }
+.vo-btn.is-busy::after { content: ''; position: absolute; width: var(--vo-icon-sm); height: var(--vo-icon-sm); border-radius: var(--vo-radius-pill); border: var(--vo-border-width-strong) solid var(--vo-color-text-muted); border-right-color: transparent; animation: vo-spin 0.8s linear infinite; }
+.vo-btn--filled.is-busy::after { border-color: var(--vo-color-text-on-primary); border-right-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .vo-btn.is-busy::after { animation: vo-blink 1s steps(2, end) infinite; } }
+[data-motion='reduced'] .vo-btn.is-busy::after { animation: vo-blink 1s steps(2, end) infinite; }
+
+.vo-iconbtn { display: inline-grid; place-items: center; flex: none; width: var(--vo-control-height-md); height: var(--vo-control-height-md); min-width: 0; min-height: 0; margin: 0; padding: 0; border: var(--vo-border-width-hairline) solid transparent; border-radius: var(--vo-radius-control); background: transparent; color: var(--vo-color-text-muted); cursor: pointer; position: relative; }
+.vo-iconbtn:hover { background: var(--vo-color-bg-hover); border-color: transparent; color: var(--vo-color-text-on-hover); }
+.vo-iconbtn:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-iconbtn[aria-pressed='true'] { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-iconbtn:disabled, .vo-iconbtn[aria-disabled='true'] { background: transparent; color: var(--vo-color-text-disabled); cursor: default; opacity: 1; }
+.vo-iconbtn > .vo-badge { position: absolute; top: var(--vo-space-4xs); right: var(--vo-space-4xs); }
+
+.vo-badge { display: inline-block; min-width: 16px; height: 16px; padding: 0 var(--vo-space-3xs); border-radius: var(--vo-radius-pill); background: var(--vo-color-danger-fill); color: var(--vo-color-text-on-danger); font: var(--vo-text-caption-xs); line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.vo-badge--neutral { background: var(--vo-color-bg-subtle); color: var(--vo-color-text-muted); }
+
+/* ---- tooltip ------------------------------------------------------------------------------- */
+.vo-tip { position: relative; display: inline-flex; }
+.vo-tooltip { position: absolute; left: 50%; bottom: calc(100% + var(--vo-space-2xs)); transform: translateX(-50%); z-index: var(--vo-layer-tooltip); display: none; align-items: center; gap: var(--vo-space-xs); padding: var(--vo-space-3xs) var(--vo-space-xs); border-radius: var(--vo-radius-tag); background: var(--vo-color-action-strong); color: var(--vo-color-text-on-strong); font: var(--vo-text-caption); white-space: nowrap; box-shadow: var(--vo-elevation-3); pointer-events: none; }
+/* At once on focus, after half a second on hover. Never the only place for what a control needs. */
+.vo-tip:focus-within > .vo-tooltip { display: inline-flex; }
+.vo-tip:hover > .vo-tooltip { display: inline-flex; animation: vo-tip-in var(--vo-duration-instant) var(--vo-easing-linear) var(--vo-duration-slower) backwards; }
+@keyframes vo-tip-in { from { opacity: 0; } }
+
+/* ---- portrait ------------------------------------------------------------------------------ */
+.vo-portrait { position: relative; flex: none; display: inline-block; background: var(--vo-color-bg-subtle); line-height: 0; }
+.vo-portrait > canvas { display: block; image-rendering: pixelated; }
+/* The whole figure stands free: no tile behind it. */
+.vo-portrait--full { display: block; background: transparent; }
+/* Corners cut by one pixel of the world: never a radius, never a circle. */
+.vo-portrait--cut { clip-path: polygon(0 var(--vo-pixel), var(--vo-pixel) var(--vo-pixel), var(--vo-pixel) 0, calc(100% - var(--vo-pixel)) 0, calc(100% - var(--vo-pixel)) var(--vo-pixel), 100% var(--vo-pixel), 100% calc(100% - var(--vo-pixel)), calc(100% - var(--vo-pixel)) calc(100% - var(--vo-pixel)), calc(100% - var(--vo-pixel)) 100%, var(--vo-pixel) 100%, var(--vo-pixel) calc(100% - var(--vo-pixel)), 0 calc(100% - var(--vo-pixel))); }
+.vo-portrait.is-absent > canvas { opacity: 0.55; filter: grayscale(1); }
+
+/* ---- list row ------------------------------------------------------------------------------ */
+.vo-rowitem { display: flex; align-items: center; gap: var(--vo-space-sm); width: 100%; min-height: var(--vo-row-2); margin: 0; padding: var(--vo-space-2xs) var(--vo-space-xs); border: 0; border-radius: var(--vo-radius-container); background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); text-align: left; list-style: none; }
+.vo-rowitem--press { cursor: pointer; }
+.vo-rowitem--press:hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-rowitem.is-selected { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-rowitem:focus-visible, .vo-rowitem-main:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-rowitem-main { display: flex; align-items: center; gap: var(--vo-space-sm); flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vo-rowitem-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vo-rowitem-title { display: block; font: var(--vo-text-body-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-rowitem-meta { display: block; font: var(--vo-text-caption); color: var(--vo-color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-rowitem--press:hover .vo-rowitem-meta, .vo-rowitem.is-selected .vo-rowitem-meta, .vo-rowitem--press:hover .vo-iconbtn, .vo-rowitem.is-selected .vo-iconbtn { color: inherit; }
+.vo-rowitem-trailing { flex: none; display: inline-flex; align-items: center; gap: var(--vo-space-3xs); font: var(--vo-text-mono-caption); color: var(--vo-color-text-subtle); font-variant-numeric: tabular-nums; }
+
+/* ---- pane shell: header, scrolling body, footer; the same inside the pane and the sheet ------ */
+.vo-paneshell { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-paneshell-head { flex: none; display: flex; align-items: center; gap: var(--vo-space-3xs); height: var(--vo-row-2); padding: 0 var(--vo-space-xs); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-paneshell-title { flex: 1; min-width: 0; margin: 0 0 0 var(--vo-space-xs); font: var(--vo-text-subtitle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-paneshell-title:focus { outline: none; }
+.vo-paneshell-tabs { flex: none; padding: var(--vo-space-xs) var(--vo-space-xs) 0; }
+.vo-paneshell-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--vo-space-xs); }
+.vo-paneshell-foot { flex: none; display: flex; align-items: center; gap: var(--vo-space-md); padding: var(--vo-space-md) var(--vo-space-lg); border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+
+/* ---- bottom sheet: the pane under 640, at two heights ---------------------------------------- */
+.vo-sheet { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; min-height: 0; background: var(--vo-color-bg-surface); border-top: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-surface) var(--vo-radius-surface) 0 0; box-shadow: var(--vo-elevation-3); overflow: hidden; }
+.vo-sheet--half { height: 50%; }
+.vo-sheet--full { top: var(--vo-space-lg); }
+/* The handle is dragged, so the page behind does not scroll with the finger. */
+.vo-sheet-handle { touch-action: none; }
+.vo-sheet-handle { flex: none; display: grid; place-items: center; width: 100%; height: var(--vo-space-2xl); min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+.vo-sheet-handle::before { content: ''; width: var(--vo-space-3xl); height: var(--vo-space-3xs); border-radius: var(--vo-radius-pill); background: var(--vo-color-border-control); }
+.vo-sheet-handle:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---- popover, menu --------------------------------------------------------------------------- */
+.vo-popover { position: fixed; z-index: var(--vo-layer-popover); width: var(--vo-popover-width); max-width: calc(100vw - 2 * var(--vo-gutter)); padding: var(--vo-space-md); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); font: var(--vo-text-body); box-shadow: var(--vo-elevation-3); animation: vo-pop-in var(--vo-duration-faster) var(--vo-easing-enter); }
+.vo-popover:focus { outline: none; }
+.vo-popover--menu { width: max-content; min-width: 180px; padding: var(--vo-space-3xs); border-radius: var(--vo-radius-container); box-shadow: var(--vo-elevation-2); }
+@keyframes vo-pop-in { from { opacity: 0; translate: 0 var(--vo-space-xs); } }
+.vo-menu { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.vo-menuitem { display: flex; align-items: center; gap: var(--vo-space-xs); width: 100%; min-height: var(--vo-control-height-md); margin: 0; padding: 0 var(--vo-space-xs); border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); text-align: left; white-space: nowrap; cursor: pointer; }
+.vo-menuitem:hover, .vo-menuitem:focus-visible { outline: none; background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-menuitem--danger { color: var(--vo-color-danger-text); }
+.vo-menuitem[aria-disabled='true'] { background: transparent; color: var(--vo-color-text-disabled); cursor: default; }
+.vo-menuitem-check { margin-left: auto; }
+.vo-menuitem:has(.vo-menuitem-note) { min-height: calc(var(--vo-control-height-md) + 16px); padding-block: 4px; }
+.vo-menuitem-text { display: flex; flex-direction: column; min-width: 0; }
+.vo-menuitem-note { color: var(--vo-color-text-muted); font: var(--vo-text-caption); white-space: normal; }
+
+/* ---- segmented control, radio rows, switch ----------------------------------------------------- */
+.vo-seg { display: inline-flex; gap: var(--vo-space-4xs); max-width: 100%; padding: var(--vo-space-4xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-subtle); }
+.vo-seg-item { min-width: 0; min-height: 26px; margin: 0; padding: 0 var(--vo-space-sm); border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: var(--vo-color-text-muted); font: var(--vo-text-body); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
+.vo-seg-item:hover { color: var(--vo-color-text-default); }
+.vo-seg-item:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-seg-item[aria-checked='true'] { background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body-strong); box-shadow: 0 0 0 var(--vo-border-width-hairline) var(--vo-color-border-control); }
+[data-theme='contrast'] .vo-seg-item[aria-checked='true'] { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+
+.vo-radiogroup { display: flex; flex-direction: column; gap: var(--vo-space-4xs); margin: 0; padding: 0; border: 0; min-width: 0; }
+.vo-radio { display: grid; grid-template-columns: 16px 1fr auto; gap: var(--vo-space-4xs) var(--vo-space-sm); align-items: center; width: 100%; min-height: var(--vo-row-1); margin: 0; padding: var(--vo-space-xs); border: 0; border-radius: var(--vo-radius-container); background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); text-align: left; cursor: pointer; }
+.vo-radio:hover { background: var(--vo-color-bg-hover); color: var(--vo-color-text-on-hover); }
+.vo-radio:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-radio[aria-checked='true'] { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-radio[aria-disabled='true'] { background: transparent; color: var(--vo-color-text-muted); cursor: default; }
+.vo-radio-dot { display: grid; place-items: center; width: 16px; height: 16px; border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-pill); background: var(--vo-color-bg-surface); }
+.vo-radio[aria-checked='true'] .vo-radio-dot { border-color: var(--vo-color-action-primary-edge); background: var(--vo-color-action-primary); }
+.vo-radio[aria-checked='true'] .vo-radio-dot::after { content: ''; width: 6px; height: 6px; border-radius: var(--vo-radius-pill); background: var(--vo-color-text-on-primary); }
+.vo-radio-hint { grid-column: 2 / -1; font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-radio[aria-checked='true'] .vo-radio-hint, .vo-radio:hover .vo-radio-hint { color: inherit; }
+
+.vo-switch { display: flex; align-items: center; gap: var(--vo-space-md); min-width: 0; color: var(--vo-color-text-default); font: var(--vo-text-body); cursor: pointer; }
+.vo-switch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vo-switch-hint { font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-switch-input { appearance: none; flex: none; position: relative; width: 40px; height: 20px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-pill); background: var(--vo-color-bg-surface); cursor: pointer; }
+.vo-switch-input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: var(--vo-radius-pill); background: var(--vo-color-border-control); transition: transform var(--vo-duration-fast) var(--vo-easing-standard); }
+.vo-switch-input:checked { background: var(--vo-color-action-primary); border-color: var(--vo-color-action-primary-edge); }
+.vo-switch-input:checked::after { background: var(--vo-color-text-on-primary); transform: translateX(20px); }
+.vo-switch-input:focus, .vo-switch-input:focus-visible { outline: none; }
+.vo-switch-input:focus-visible { box-shadow: var(--vo-focus-shadow); }
+.vo-switch-input:disabled { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); cursor: default; }
+
+/* ---- field, input, select -------------------------------------------------------------------- */
+.vo-field { display: flex; flex-direction: column; gap: var(--vo-space-3xs); min-width: 0; }
+.vo-field-label { font: var(--vo-text-caption-strong); color: var(--vo-color-text-default); margin: 0; }
+.vo-field-hint { display: block; font: var(--vo-text-caption); color: var(--vo-color-text-subtle); }
+.vo-field-error { display: block; font: var(--vo-text-caption); color: var(--vo-color-danger-text); }
+.vo-input, .vo-select { width: 100%; min-width: 0; min-height: var(--vo-control-height-md); margin: 0; padding: 0 var(--vo-space-sm); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-input::placeholder { color: var(--vo-color-text-subtle); opacity: 1; }
+.vo-input:hover, .vo-select:hover { border-color: var(--vo-color-text-default); }
+.vo-input:focus, .vo-select:focus { outline: none; border-color: var(--vo-color-focus-ring); box-shadow: 0 0 0 var(--vo-border-width-hairline) var(--vo-color-focus-ring); }
+.vo-input:disabled, .vo-select:disabled { background: var(--vo-color-bg-subtle); border-color: var(--vo-color-border-hairline); color: var(--vo-color-text-disabled); }
+.vo-field.is-error :is(.vo-input, .vo-select) { border-color: var(--vo-color-danger-text); box-shadow: 0 0 0 var(--vo-border-width-hairline) var(--vo-color-danger-text); }
+
+/* ---- banner (inside a surface, never floating) ------------------------------------------------- */
+.vo-banner { display: flex; align-items: center; gap: var(--vo-space-sm); padding: var(--vo-space-xs) var(--vo-space-md); border: var(--vo-border-width-hairline) solid transparent; border-radius: var(--vo-radius-container); background: var(--vo-color-bg-subtle); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-banner-text { flex: 1; min-width: 0; }
+.vo-banner--warn { background: var(--vo-color-warning-bg); }
+.vo-banner--warn > .vo-icon { color: var(--vo-color-warning-text); }
+.vo-banner--danger { background: var(--vo-color-danger-bg); }
+.vo-banner--danger > .vo-icon { color: var(--vo-color-danger-text); }
+.vo-banner--success { background: var(--vo-color-success-bg); }
+.vo-banner--success > .vo-icon { color: var(--vo-color-success-text); }
+[data-theme='contrast'] .vo-banner { border-color: var(--vo-color-border-surface); }
+
+/* ---- dialog ------------------------------------------------------------------------------------ */
+.vo-scrim { position: fixed; inset: 0; z-index: var(--vo-layer-modal); display: grid; place-items: center; padding: var(--vo-space-lg); background: var(--vo-color-scrim); }
+.vo-dialog { width: 100%; max-width: var(--vo-dialog-width-md); max-height: 100%; overflow-y: auto; padding: var(--vo-space-2xl); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); font: var(--vo-text-body); box-shadow: var(--vo-elevation-4); }
+.vo-dialog--s { max-width: var(--vo-dialog-width-sm); }
+/* A dialog that shows a collection (the catalogue): as wide as the window lets it. */
+.vo-dialog--wide { max-width: min(1040px, 94vw); }
+.vo-dialog-title { margin: 0 0 var(--vo-space-xs); font: var(--vo-text-title); letter-spacing: var(--vo-tracking-title); }
+.vo-dialog:focus { outline: none; }
+.vo-dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--vo-space-xs); margin-top: var(--vo-space-lg); }
+/* A question lies on top of what asked: what is underneath stays, out of reach. */
+.vo-scrim[inert] { background: transparent; }
+/* Narrow windows: a dialog is a sheet from the bottom. (Outside the map area: a window query with the same number.) */
+@media (max-width: 639px) {
+  .vo-scrim { place-items: end stretch; padding: 0; }
+  .vo-dialog { max-width: none; max-height: 92%; padding: var(--vo-space-lg) var(--vo-space-lg) calc(var(--vo-space-lg) + env(safe-area-inset-bottom)); border-radius: var(--vo-radius-overlay) var(--vo-radius-overlay) 0 0; border-width: var(--vo-border-width-surface) 0 0; }
+  .vo-dialog-foot > .vo-btn { flex: 1 1 auto; }
+}
+
+/* ---- state page: everything that is not the office ----------------------------------------------- */
+.vo-state { min-height: 100%; display: grid; place-items: center; padding: var(--vo-space-lg); background: var(--vo-color-bg-page); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-state-column { width: 100%; max-width: var(--vo-state-width); display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-md); }
+.vo-state-mark { width: 100%; }
+.vo-state-title { margin: 0; font: var(--vo-text-display); letter-spacing: var(--vo-tracking-title); text-wrap: balance; }
+.vo-state-body { width: 100%; color: var(--vo-color-text-muted); display: flex; flex-direction: column; gap: var(--vo-space-md); }
+.vo-state-body > p { margin: 0; }
+.vo-state-actions { display: flex; flex-wrap: wrap; gap: var(--vo-space-xs); }
+
+/* ---- small things many places use ---- */
+/* What a question lists: what goes, what stays. */
+.vo-what { margin: 0; padding-left: var(--vo-space-xl); list-style: disc; display: flex; flex-direction: column; gap: var(--vo-space-3xs); }
+.vo-dialog > p { margin: 0 0 var(--vo-space-sm); color: var(--vo-color-text-muted); }
+.vo-dialog > .vo-what { margin-bottom: var(--vo-space-sm); color: var(--vo-color-text-muted); }
+/* What went wrong, said next to what was tried. */
+.vo-problem { margin: 0; color: var(--vo-color-danger-text); font: var(--vo-text-body); }
+
+/* ---- the small marks of the map, drawn from the same squares (ui/common/rooms.tsx): a house for a room that also exists on site ---- */
+.vo-pixel-mark { flex: none; vertical-align: -2px; image-rendering: pixelated; }
+.vo-real-room { display: inline-flex; margin-left: var(--vo-space-2xs); color: var(--vo-color-here-text); }

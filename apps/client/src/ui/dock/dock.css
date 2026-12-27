@@ -1,0 +1,175 @@
+/*
+ * The dock package (P3): the dock with its deck, the toasts, the mode line, the zoom control and
+ * the two dialogs the dock opens. Blocks: vo-dock, vo-deck, vo-leave, vo-toast, vo-modeline, vo-zoom.
+ * The shell places each in its slot; nothing here positions itself against the window.
+ * Until the old sheet is gone, every state a button can be in is spelled out, because the old
+ * rules for `button` come after this file.
+ */
+
+/* ---- the dock ------------------------------------------------------------------------------- */
+.vo-dock { display: flex; flex-direction: column; min-width: 0; max-width: 100%; background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-chrome-shadow); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-dock-bar { display: flex; align-items: center; justify-content: center; gap: var(--vo-space-3xs); min-height: var(--vo-dock-lower); padding: 0 var(--vo-space-xs); }
+.vo-dock-slot { display: inline-flex; align-items: center; min-width: 0; }
+.vo-dock-slot--rule::after { content: ''; flex: none; width: var(--vo-border-width-hairline); height: var(--vo-space-2xl); margin: 0 var(--vo-space-3xs) 0 var(--vo-space-2xs); background: var(--vo-color-border-chrome); }
+.vo-dock-item { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--vo-space-2xs); flex: none; min-width: var(--vo-chrome-height); min-height: 0; height: var(--vo-chrome-height); margin: 0; padding: 0 var(--vo-space-sm); border: 0; border-radius: var(--vo-radius-container); background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); white-space: nowrap; cursor: pointer; }
+.vo-dock-item > .vo-icon { color: var(--vo-color-text-muted); }
+.vo-dock-item:hover { background: var(--vo-color-bg-chrome-hover); border: 0; color: var(--vo-color-text-on-hover); }
+.vo-dock-item:hover > .vo-icon { color: inherit; }
+.vo-dock-item:active { background: var(--vo-color-bg-chrome-pressed); }
+.vo-dock-item:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-dock-item[aria-expanded='true'] { background: var(--vo-color-bg-chrome-pressed); color: var(--vo-color-text-on-hover); }
+.vo-dock-item[aria-pressed='true'] { background: var(--vo-color-here-tint-chrome); color: var(--vo-color-text-on-hover); font: var(--vo-text-body-strong); }
+.vo-dock-item[aria-pressed='true'] > .vo-icon { color: var(--vo-color-here-fill); }
+/* A switch that is on says so with a bar under it as well, not by its colour alone. */
+.vo-dock-item[aria-pressed='true']::after { content: ''; position: absolute; left: var(--vo-space-sm); right: var(--vo-space-sm); bottom: var(--vo-space-4xs); height: var(--vo-border-width-strong); background: currentColor; }
+[data-theme='contrast'] .vo-dock-item[aria-pressed='true'] > .vo-icon { color: inherit; }
+.vo-dock-item--bare { padding: 0 var(--vo-space-3xs); }
+.vo-dock-item--danger, .vo-dock-item--danger > .vo-icon { color: var(--vo-color-danger-text); }
+.vo-dock-item--danger:hover { color: var(--vo-color-danger-text); }
+.vo-dock-item > .vo-badge { position: absolute; top: var(--vo-space-4xs); right: var(--vo-space-4xs); }
+.vo-dock-face { position: relative; display: inline-flex; }
+.vo-dock-face > .vo-mark { position: absolute; right: calc(-1 * var(--vo-space-4xs)); bottom: calc(-1 * var(--vo-space-4xs)); box-sizing: content-box; border: var(--vo-border-width-strong) solid var(--vo-color-bg-chrome); background: var(--vo-color-bg-chrome); }
+
+/* The person's own menu. */
+.vo-dock-me { display: flex; align-items: center; gap: var(--vo-space-sm); margin-bottom: var(--vo-space-sm); }
+.vo-dock-who { display: flex; flex-direction: column; min-width: 0; }
+.vo-dock-myname { font: var(--vo-text-body-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-dock-mystate { display: inline-flex; align-items: center; flex-wrap: wrap; font: var(--vo-text-caption); color: var(--vo-color-text-muted); white-space: pre-wrap; }
+.vo-dock-mystate > .vo-presence { font: inherit; color: inherit; }
+.vo-dock-note { margin-bottom: var(--vo-space-xs); }
+/* Under 640 px the menu is a sheet from the bottom of the map area: this box gives the kit's sheet its place (half the height, or all of it) above the dock and the pane. */
+.vo-dock-sheet { position: absolute; inset: auto 0 0 0; height: 50%; z-index: var(--vo-layer-popover); animation: vo-pop-in var(--vo-duration-fast) var(--vo-easing-enter) backwards; }
+.vo-dock-sheet:focus { outline: none; }
+.vo-dock-sheet--full { top: 0; height: auto; }
+.vo-dock-sheet > .vo-sheet--half { height: 100%; }
+.vo-dock-sheetbody { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--vo-space-md) var(--vo-space-md); }
+
+/* ---- the deck: the upper part of the dock --------------------------------------------------- */
+.vo-deck { display: flex; align-items: center; gap: var(--vo-space-md); min-width: 0; min-height: var(--vo-dock-upper); padding: var(--vo-space-xs) var(--vo-space-md); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-chrome); animation: vo-pop-in var(--vo-duration-normal) var(--vo-easing-enter) backwards; }
+.vo-deck-pile { display: flex; flex: none; align-items: center; margin: 0; padding: 0 0 0 var(--vo-pile-overlap); list-style: none; }
+.vo-deck-pile > li { display: flex; margin-left: calc(-1 * var(--vo-pile-overlap)); }
+.vo-deck-face { position: relative; display: inline-flex; flex: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: var(--vo-border-width-strong) solid var(--vo-color-bg-chrome); border-radius: var(--vo-radius-control-sm); background: var(--vo-color-bg-chrome); color: var(--vo-color-text-default); cursor: pointer; }
+.vo-deck-face:hover { border: var(--vo-border-width-strong) solid var(--vo-color-text-default); background: var(--vo-color-bg-chrome); }
+.vo-deck-face:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-deck-face--self { cursor: default; }
+.vo-deck-face--self:hover { border-color: var(--vo-color-bg-chrome); }
+/* Inside the meeting: a ring in the colour of a meeting, and a different line for who cannot tell the colour. */
+.vo-deck-face.is-inside { border: var(--vo-border-width-strong) double var(--vo-color-presence-meeting); }
+.vo-deck-hand { position: absolute; top: calc(-1 * var(--vo-space-2xs)); right: calc(-1 * var(--vo-space-2xs)); display: inline-flex; border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-chrome); color: var(--vo-color-text-default); }
+.vo-deck-rest { align-items: center; align-self: stretch; padding: 0 var(--vo-space-2xs) 0 var(--vo-space-xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-deck-text { flex: 1; min-width: 0; }
+.vo-deck-title { display: flex; align-items: center; gap: var(--vo-space-xs); min-width: 0; margin: 0; font: var(--vo-text-body-strong); }
+.vo-deck-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-deck-tag { display: inline-flex; align-items: center; flex: none; gap: var(--vo-space-3xs); padding: 0 var(--vo-space-2xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-chrome); border-radius: var(--vo-radius-tag); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-deck-line { margin: 0; font: var(--vo-text-caption); line-height: 1.35; color: var(--vo-color-text-muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.vo-deck-line--alert { color: var(--vo-color-text-default); }
+.vo-deck-actions { display: flex; align-items: center; flex: none; gap: var(--vo-space-3xs); min-width: 0; }
+.vo-deck-button { min-width: 176px; white-space: nowrap; }
+.vo-deck-ring { flex: none; width: var(--vo-icon-sm); height: var(--vo-icon-sm); fill: currentColor; shape-rendering: crispEdges; }
+.vo-deck-ring > rect { opacity: 0.25; }
+.vo-deck-ring > .is-lit { opacity: 1; }
+.vo-deck-more { display: inline-grid; place-items: center; flex: none; width: var(--vo-chrome-height); height: var(--vo-chrome-height); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--vo-radius-container); background: transparent; color: var(--vo-color-text-muted); cursor: pointer; }
+.vo-deck-more:hover { background: var(--vo-color-bg-chrome-hover); border: 0; color: var(--vo-color-text-on-hover); }
+.vo-deck-more:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-deck-more[aria-expanded='true'] { background: var(--vo-color-bg-chrome-pressed); color: var(--vo-color-text-on-hover); }
+
+/* ---- still in a meeting after walking out of its room (LeaveNotice.tsx): above the deck ------- */
+.vo-leave { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-xs) var(--vo-space-sm); min-width: 0; padding: var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-md); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-chrome); animation: vo-pop-in var(--vo-duration-normal) var(--vo-easing-enter) backwards; }
+.vo-leave-icon { display: inline-flex; flex: none; color: var(--vo-color-presence-meeting); }
+/* The text keeps a readable width: where the dock is too narrow for it beside the buttons, those go on a line of their own. */
+.vo-leave-text { flex: 1 1 14em; min-width: 0; margin: 0; font: var(--vo-text-body); line-height: 1.35; color: var(--vo-color-text-default); overflow-wrap: anywhere; }
+.vo-leave-actions { display: flex; align-items: center; flex: none; gap: var(--vo-space-3xs); margin-left: auto; }
+.vo-leave-actions > .vo-btn { white-space: nowrap; }
+.vo-leave-close { display: inline-grid; place-items: center; flex: none; width: var(--vo-control-height-sm); height: var(--vo-control-height-sm); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: var(--vo-color-text-muted); cursor: pointer; }
+.vo-leave-close:hover { background: var(--vo-color-bg-chrome-hover); border: 0; color: var(--vo-color-text-on-hover); }
+.vo-leave-close:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+
+/* ---- the zoom control ----------------------------------------------------------------------- */
+.vo-zoom { display: flex; flex-direction: column; gap: var(--vo-space-4xs); padding: var(--vo-space-3xs); background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-container); box-shadow: var(--vo-chrome-shadow); }
+.vo-zoom-item { position: relative; display: inline-grid; place-items: center; width: var(--vo-control-height-sm); height: var(--vo-control-height-sm); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: var(--vo-color-text-muted); cursor: pointer; }
+.vo-zoom-item:hover { background: var(--vo-color-bg-chrome-hover); border: 0; color: var(--vo-color-text-on-hover); }
+.vo-zoom-item:active { background: var(--vo-color-bg-chrome-pressed); }
+.vo-zoom-item:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-zoom-item[aria-pressed='true'] { background: var(--vo-color-here-tint-chrome); color: var(--vo-color-text-on-hover); }
+.vo-zoom-item[aria-pressed='true'] > .vo-icon { color: var(--vo-color-here-fill); }
+.vo-zoom-item[aria-pressed='true']::after { content: ''; position: absolute; left: var(--vo-space-2xs); right: var(--vo-space-2xs); bottom: var(--vo-space-4xs); height: var(--vo-border-width-strong); background: currentColor; }
+[data-theme='contrast'] .vo-zoom-item[aria-pressed='true'] > .vo-icon { color: inherit; }
+.vo-zoom-item[aria-disabled='true'], .vo-zoom-item[aria-disabled='true']:hover { background: transparent; color: var(--vo-color-text-disabled); cursor: default; }
+
+/* ---- the mode line -------------------------------------------------------------------------- */
+.vo-modeline { display: flex; align-items: center; gap: var(--vo-space-xs); min-width: 0; max-width: 100%; min-height: var(--vo-control-height-sm); padding: 0 var(--vo-space-3xs) 0 var(--vo-space-md); background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-pill); box-shadow: var(--vo-chrome-shadow); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-modeline > .vo-icon { color: var(--vo-color-text-muted); }
+.vo-modeline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-modeline > .vo-btn { flex: none; min-height: var(--vo-space-2xl); border-radius: var(--vo-radius-pill); white-space: nowrap; }
+
+/* ---- the toast ------------------------------------------------------------------------------ */
+.vo-toast { display: flex; align-items: center; gap: var(--vo-space-sm); width: max-content; max-width: 100%; min-height: var(--vo-chrome-height); padding: var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-sm); background: var(--vo-color-bg-raised); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-container); box-shadow: var(--vo-elevation-3); color: var(--vo-color-text-default); font: var(--vo-text-body); pointer-events: auto; animation: vo-pop-in var(--vo-duration-fast) var(--vo-easing-enter) backwards; }
+/*
+ * Where the toast stands: in the middle of what the pane leaves free and never wider than that, so
+ * that it does not reach over the pane's header. The slot is as wide as a toast may be at most,
+ * which can be more than the pane leaves: then the toast is narrower and moves back by half of
+ * what the slot is too wide.
+ */
+.vo-toast { position: relative; right: max(0px, calc((min(var(--vo-toast-width), 100cqw - 2 * var(--vo-gutter)) - 100cqw + var(--vo-inset-right)) / 2)); max-width: min(100%, calc(100cqw - var(--vo-inset-right) - 2 * var(--vo-gutter))); }
+/* From 640 px on: under the top row, where the search and the cluster are, in the place of the mode line or 8 px under it: in the top row itself it would cover the cluster where the window is not wide. Under 640 the slot is there already and the mode line is above the dock. */
+@container map (min-width: 640px) {
+  .vo-toast { margin-top: var(--vo-inset-top); }
+  /* The mode line at the top stands in the middle of what the pane leaves free too, not under the pane. */
+  .vo-modeline { position: relative; right: calc(var(--vo-inset-right) / 2); max-width: calc(100cqw - var(--vo-inset-right) - 2 * var(--vo-gutter)); }
+  .vo-shell:has(.vo-modeline) .vo-toast { margin-top: calc(var(--vo-inset-top) + var(--vo-control-height-sm) + var(--vo-space-xs)); }
+}
+/* The connection banner stands in that place first: the toast and the mode line move down by its height, which is measured (ui/dock/banner.ts) and set on them as `top`. */
+.vo-toast-icon { display: inline-flex; flex: none; color: var(--vo-color-success-text); }
+.vo-toast--warn > .vo-toast-icon { color: var(--vo-color-danger-text); }
+.vo-toast--warn { border-color: var(--vo-color-danger-text); }
+/* The text keeps a readable width: where the toast is too narrow for it beside the buttons, those go on a line of their own. */
+.vo-toast { flex-wrap: wrap; }
+.vo-toast-text { flex: 1 1 8em; min-width: 0; margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.vo-toast-actions { display: flex; align-items: center; flex: none; gap: var(--vo-space-3xs); margin-left: auto; }
+.vo-toast-actions > .vo-btn { white-space: nowrap; }
+.vo-toast-more { color: var(--vo-color-text-muted); font-variant-numeric: tabular-nums; }
+.vo-toast-close { display: inline-grid; place-items: center; flex: none; width: var(--vo-control-height-sm); height: var(--vo-control-height-sm); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: var(--vo-radius-control-sm); background: transparent; color: var(--vo-color-text-muted); cursor: pointer; }
+.vo-toast-close:hover { background: var(--vo-color-bg-hover); border: 0; color: var(--vo-color-text-on-hover); }
+.vo-toast-close:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+
+/* ---- the two dialogs of the dock: recent messages, keyboard shortcuts ------------------------- */
+.vo-dock-log { display: flex; flex-direction: column; gap: var(--vo-space-2xs); margin: 0; padding: 0; list-style: none; }
+.vo-dock-said { display: flex; align-items: baseline; gap: var(--vo-space-xs); padding: var(--vo-space-xs) var(--vo-space-sm); border-radius: var(--vo-radius-control); background: var(--vo-color-bg-subtle); color: var(--vo-color-text-default); font: var(--vo-text-body); overflow-wrap: anywhere; }
+.vo-dock-said > .vo-icon { align-self: center; color: var(--vo-color-text-muted); }
+.vo-dock-said--warn > .vo-icon { color: var(--vo-color-danger-text); }
+.vo-dock-said > time { flex: none; font: var(--vo-text-mono-caption); color: var(--vo-color-text-muted); font-variant-numeric: tabular-nums; }
+.vo-dock-empty { margin: 0; color: var(--vo-color-text-muted); }
+.vo-dock-dialog.vo-dock-dialog--keys { width: min(760px, calc(100% - 2 * var(--vo-space-md))); }
+.vo-dock-lead { margin: 0 0 var(--vo-space-xs); font: var(--vo-text-body); line-height: 1.45; }
+.vo-dock-fine { margin: var(--vo-space-xs) 0 0; font: var(--vo-text-caption); line-height: 1.45; color: var(--vo-color-text-muted); }
+.vo-dock-keys { display: grid; grid-template-columns: 1fr; gap: var(--vo-space-md) var(--vo-space-2xl); margin: var(--vo-space-md) 0; }
+@media (min-width: 760px) { .vo-dock-keys { grid-template-columns: 1fr 1fr; } }
+.vo-dock-keygroup { min-width: 0; break-inside: avoid; }
+.vo-dock-keygroup > h3 { margin: 0 0 var(--vo-space-2xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-dock-keygroup > dl { margin: 0; }
+.vo-dock-keyrow { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--vo-space-sm); align-items: baseline; padding: var(--vo-space-2xs) 0; border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-dock-keyrow > dt { display: flex; flex-wrap: wrap; gap: var(--vo-space-3xs); margin: 0; }
+.vo-dock-keyrow > dd { margin: 0; font: var(--vo-text-body); line-height: 1.4; }
+.vo-dock-key { display: inline-block; min-width: var(--vo-space-2xl); padding: 0 var(--vo-space-2xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-bottom-width: var(--vo-border-width-strong); border-radius: var(--vo-radius-control-sm); background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); font: var(--vo-text-mono-caption); text-align: center; white-space: nowrap; }
+
+/* ---- under 640 px: icons only in the bar, the deck's button on a line of its own --------------- */
+@container map (max-width: 639px) {
+  .vo-dock-bar { justify-content: space-between; padding: 0 var(--vo-space-2xs); }
+  .vo-dock-label { display: none; }
+  .vo-dock-item { padding: 0; }
+  .vo-dock-slot--rule::after { margin: 0 var(--vo-space-3xs); }
+  .vo-deck { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'pile text more' 'action action action'; gap: var(--vo-space-xs) var(--vo-space-sm); min-height: var(--vo-dock-upper-narrow); padding: var(--vo-space-xs) var(--vo-space-sm); }
+  .vo-deck-pile { grid-area: pile; }
+  .vo-deck-text { grid-area: text; }
+  .vo-deck-actions { display: contents; }
+  .vo-deck-button { grid-area: action; width: 100%; min-width: 0; }
+  .vo-deck-more { grid-area: more; }
+  .vo-leave { padding: var(--vo-space-xs) var(--vo-space-2xs) var(--vo-space-xs) var(--vo-space-sm); }
+  .vo-toast { width: 100%; flex-wrap: wrap; }
+  .vo-toast-text { flex-basis: 60%; }
+  .vo-toast-actions { margin-left: auto; }
+}
+
+/* Nothing slides in for who asked for less motion. */
+@media (prefers-reduced-motion: reduce) { .vo-deck, .vo-leave, .vo-toast { animation: none; } }
+[data-motion='reduced'] .vo-deck, [data-motion='reduced'] .vo-leave, [data-motion='reduced'] .vo-toast { animation: none; }

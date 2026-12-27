@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Hallway does not work as it should.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not include real names, e-mail addresses, tenant ids, keys or
+        other personal data. Security problems: see SECURITY.md instead of opening an issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in with the development login as "Ada"
+        2. Walk to the room "Cedar"
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - Browser
+        - Inside Microsoft Teams
+        - Desktop app
+        - Server / deployment
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: e.g. main @ abc1234
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Browser and OS, how you run the server (pnpm dev, Docker, other), which integrations are on.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove personal data first.
+      render: text

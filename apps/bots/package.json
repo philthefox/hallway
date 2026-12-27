@@ -1,0 +1,18 @@
+{
+  "name": "@vo/bots",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "load": "tsx src/load.ts",
+    "dummy": "tsx src/dummy.ts"
+  },
+  "dependencies": {
+    "@vo/shared": "workspace:*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.0"
+  }
+}

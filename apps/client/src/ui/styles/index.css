@@ -1,0 +1,16 @@
+/*
+ * The only style sheet the page loads (main.tsx). The order is fixed: tokens, the base, the kit,
+ * the shell, one file per package.
+ * Nobody but the owner of the shell edits this file.
+ */
+@import './tokens.css';
+@import './base.css';
+@import './kit.css';
+@import '../shell/shell.css';
+@import '../dock/dock.css';
+@import '../pane/pane.css';
+@import '../settings/settings.css';
+@import '../states/states.css';
+@import '../hints/hints.css';
+@import '../busy/busy.css';
+@import '../feierabend/feierabend.css';

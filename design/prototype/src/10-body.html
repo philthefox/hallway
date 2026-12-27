@@ -1,0 +1,81 @@
+<body>
+<!--@SPRITE-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-wave" viewBox="0 0 20 20"><path d="M6.5 11V5.5a1.2 1.2 0 0 1 2.4 0V9M8.900 9V4.500a1.200 1.200 0 0 1 2.400 0V9M11.300 9V5.500a1.200 1.200 0 0 1 2.400 0v5.800c0 3-1.800 5.200-4.600 5.200-2.300 0-3.600-1.300-4.400-3.200l-.900-2.200a1.100 1.100 0 0 1 2-.900L6.500 11"/><path d="M15.500 3.500c1 .700 1.600 1.700 1.800 3M3 4.500c-.600.700-.900 1.500-1 2.500"/></symbol>
+  <symbol id="i-follow" viewBox="0 0 20 20"><circle cx="6" cy="10" r="2"/><circle cx="14.500" cy="10" r="2.500"/><path d="M9.500 10h1M2 10h.500"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 20 20"><path class="fill" d="M3.500 4.500h13v9h-7l-3.500 3v-3h-2.500z"/><path d="M3.500 4.500h13v9h-7l-3.500 3v-3h-2.500z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 20 20"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 20 20"><rect x="2.500" y="5.500" width="15" height="9" rx="2"/><path d="M5.500 8.500h.010M8.500 8.500h.010M11.500 8.500h.010M14.500 8.500h.010M6.500 11.500h7"/></symbol>
+  <symbol id="i-outfit" viewBox="0 0 20 20"><path d="M7.500 3.500l-4.500 2.500 1.500 3 2-1v8.500h7V8l2 1 1.500-3-4.500-2.500c-.300 1.200-1.300 2-2.500 2s-2.200-.800-2.500-2z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 20 20"><path d="M8.500 11.500a3 3 0 0 0 4.200 0l2.800-2.800a3 3 0 0 0-4.200-4.200l-1 1M11.500 8.500a3 3 0 0 0-4.200 0l-2.800 2.800a3 3 0 0 0 4.200 4.200l1-1"/></symbol>
+  <symbol id="i-people" viewBox="0 0 20 20"><circle cx="7.500" cy="7" r="2.800"/><path d="M2.500 16c.400-2.800 2.400-4.300 5-4.300s4.600 1.500 5 4.300M13 4.500a2.600 2.600 0 0 1 0 5M15 12c1.400.600 2.300 2 2.500 4"/></symbol>
+  <symbol id="i-external" viewBox="0 0 20 20"><path d="M11.500 4h4.500v4.500M16 4l-7 7M8 5.500H4.500v10h10V12"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 20 20"><path d="M5.500 13.500V9a4.500 4.500 0 0 1 9 0v4.500l1.500 1.500H4zM8.500 17h3"/></symbol>
+  <symbol id="i-stand" viewBox="0 0 20 20"><circle cx="10" cy="4.500" r="1.800"/><path d="M10 6.500v6M10 12.500l-2.500 4M10 12.500l2.500 4M7 9l3-1 3 1"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 20 20"><path d="M4.500 10a5.500 5.500 0 1 0 1.800-4M4 3.500v3h3"/></symbol>
+</defs></svg>
+
+<div id="protobar" role="region" aria-label="Prototyp-Steuerung, nicht Teil des Produkts">
+  <div class="row">
+    <span class="tag">Prototyp</span>
+    <span class="grp" id="pb-scenes"><span>Szene</span></span>
+    <span id="what"></span>
+  </div>
+  <div class="row">
+    <span class="grp" id="pb-theme"><span>Thema</span></span>
+    <span class="grp" id="pb-vp"><span>Fenster</span></span>
+    <span class="grp"><span>Bewegung</span><button id="pb-rm" aria-pressed="false">reduziert</button></span>
+    <span class="grp"><button id="pb-grey">Graustufen 3 s</button></span>
+    <span class="grp" id="pb-extra"></span>
+  </div>
+</div>
+
+<div id="stage">
+  <div id="frame">
+    <div class="tf" id="tf-top" aria-hidden="true"></div>
+    <div class="tf" id="tf-rail" aria-hidden="true"></div>
+    <main id="tab" data-theme="light" aria-label="Virtual office">
+      <div class="chrome-slot" id="topleft">
+        <div class="vo-chrome">
+          <button class="vo-chrome-item" id="b-search" aria-label="Suchen" data-tip="Suchen|⌘K"><svg class="vo-icon"><use href="#i-search"/></svg></button>
+          <span class="vo-officename">Kontor am Fleet</span>
+        </div>
+      </div>
+      <div class="chrome-slot" id="cluster">
+        <div class="vo-chrome" role="group" aria-label="Überblick">
+          <button class="vo-chrome-item ppl" id="b-ppl" aria-expanded="false" aria-controls="pane"><span class="vo-pile" id="pile"></span><svg class="vo-icon pile-ic"><use href="#i-people"/></svg><span><span class="cnt" id="cnt">6</span><span class="da"> da</span></span></button>
+          <span class="sep"></span>
+          <button class="vo-chrome-item rooms" id="b-rooms" aria-expanded="false" aria-controls="pane" aria-label="Räume"><svg class="vo-icon"><use href="#i-door"/></svg><span class="lbl">Räume</span><i class="vo-live" id="live" hidden></i></button>
+          <span class="sep"></span>
+          <button class="vo-chrome-item cal" id="b-cal" aria-expanded="false" aria-controls="pane"><svg class="vo-icon"><use href="#i-calendar"/></svg><span>14:00<span class="subj"> Sprint-Planung</span></span></button>
+        </div>
+      </div>
+      <canvas id="map" tabindex="0" role="application" aria-label="Büroplan. Pfeiltasten gehen, Eingabe drückt die Taste im Deck, 0 zeigt das ganze Büro."></canvas>
+      <div id="mapfocus"></div>
+      <div id="overlay" aria-hidden="true"></div>
+      <div class="chrome-slot" id="modeline" role="status" aria-live="polite"></div>
+      <div class="chrome-slot" id="toasts" role="status" aria-live="polite"></div>
+      <div id="hint" role="note"></div>
+      <div class="chrome-slot" id="dock"></div>
+      <div class="chrome-slot" id="zoom">
+        <div class="vo-chrome vo-zoom" role="group" aria-label="Zoom">
+          <button class="vo-chrome-item" id="z-in" aria-label="Näher" data-tip="Näher|+"><svg class="vo-icon"><use href="#i-plus"/></svg></button>
+          <button class="vo-chrome-item" id="z-fit" aria-label="Ganzes Büro" aria-pressed="true" data-tip="Ganzes Büro|0"><svg class="vo-icon"><use href="#i-fit"/></svg></button>
+          <button class="vo-chrome-item" id="z-out" aria-label="Weiter weg" data-tip="Weiter weg|−"><svg class="vo-icon"><use href="#i-minus"/></svg></button>
+        </div>
+      </div>
+      <aside id="pane" aria-label="Seitenbereich"></aside>
+      <div id="pops"></div>
+      <div id="palette" role="dialog" aria-label="Suchen"></div>
+      <section id="settings" aria-label="Einstellungen"></section>
+      <section id="statepage" aria-label="Zustand"></section>
+      <span class="vo-tooltip" id="tip" role="tooltip"></span>
+      <div class="sr" id="say" aria-live="polite"></div>
+    </main>
+  </div>
+</div>
+<script>
+/*@JS*/
+</script>
+</body>
+</html>

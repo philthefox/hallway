@@ -1,0 +1,12 @@
+{
+  "_readme": "Copy to maps/rooms.json (or point ROOMS_PATH at your copy) and put in the addresses of your room mailboxes. Key: the name of a room of the floor plan, or its area id. Value: the address, or { \"mailbox\": address, \"aliases\": [former addresses], \"real\": true }. `mailbox` is the main (primary) address, which the office books with; `aliases` are addresses the mailbox had before and Exchange keeps as secondary ones, so that meetings made before a rename are still found in the room; `real` marks a room that exists in a building too. Keys that start with an underscore are ignored. Owners can change every link later in the office; what they set wins over this file.",
+  "Cedar": { "mailbox": "cedar@example.com", "aliases": ["vo-the-loop@example.com"] },
+  "Maple": { "mailbox": "maple@example.com", "aliases": ["vo-data-huddle@example.com"] },
+  "North Star": { "mailbox": "northstar@example.com", "aliases": ["vo-blue-room@example.com"] },
+  "Spruce": { "mailbox": "spruce@example.com", "aliases": ["vo-green-room@example.com"] },
+  "Konferenzpavillon": { "mailbox": "pavillon@example.com", "aliases": ["vo-media-room@example.com"] },
+  "Willow": { "mailbox": "willow@example.com", "aliases": ["vo-boardroom@example.com"] },
+  "Zelkova": { "mailbox": "zelkova@example.com", "aliases": ["vo-green-library@example.com"] },
+  "Magnolia": { "mailbox": "magnolia@example.com", "aliases": ["vo-black-workroom@example.com"] },
+  "Konferenzraum Nord": { "mailbox": "konferenzraum-nord@example.com", "real": true }
+}

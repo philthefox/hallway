@@ -1,0 +1,149 @@
+import { canStep, DX, DY, type CompiledFloor, type Dir } from './grid.ts';
+import { cleanLine } from './names.ts';
+import type { Permission } from './permissions.ts';
+import type { MemberRecord, Patch } from './records.ts';
+
+export interface ActionContext {
+  floor: CompiledFloor;
+}
+
+/** An action whose result the client can compute itself. */
+export interface ActionDef<A> {
+  permission: Permission;
+  /** Returns the cleaned arguments, or null when they are malformed. */
+  parse(args: unknown): A | null;
+  /** Pure. Runs on the client as the prediction and on the server as the execution. */
+  predict(ctx: ActionContext, self: MemberRecord, args: A): Patch[];
+}
+
+const isDir = (v: unknown): v is Dir => v === 0 || v === 1 || v === 2 || v === 3;
+const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' ? (v as Record<string, unknown>) : null);
+const set = (self: MemberRecord, field: keyof MemberRecord, value: unknown): Patch[] =>
+  self[field] === value ? [] : [['set', 'member', self.id, field, value]];
+
+const step: ActionDef<{ dir: Dir; run: boolean }> = {
+  permission: 'move',
+  parse(args) {
+    const a = obj(args);
+    return a && isDir(a.dir) ? { dir: a.dir, run: a.run === true } : null;
+  },
+  predict(ctx, self, { dir, run }) {
+    const out: Patch[] = [...set(self, 'dir', dir), ...set(self, 'running', run), ...set(self, 'seated', false)];
+    // A step into a wall is not an error. It changes nothing but the direction.
+    if (canStep(ctx.floor, self.x, self.y, dir)) {
+      if (DX[dir]) out.push(['set', 'member', self.id, 'x', self.x + DX[dir]]);
+      if (DY[dir]) out.push(['set', 'member', self.id, 'y', self.y + DY[dir]]);
+    }
+    return out;
+  },
+};
+
+const face: ActionDef<{ dir: Dir }> = {
+  permission: 'move',
+  parse(args) {
+    const a = obj(args);
+    return a && isDir(a.dir) ? { dir: a.dir } : null;
+  },
+  predict: (_ctx, self, { dir }) => set(self, 'dir', dir),
+};
+
+const sit: ActionDef<{ seated: boolean }> = {
+  permission: 'move',
+  parse(args) {
+    const a = obj(args);
+    return a && typeof a.seated === 'boolean' ? { seated: a.seated } : null;
+  },
+  predict(ctx, self, { seated }) {
+    if (!seated) return set(self, 'seated', false);
+    const seat = ctx.floor.seats.get(self.y * ctx.floor.width + self.x);
+    return seat == null ? [] : [...set(self, 'seated', true), ...set(self, 'dir', seat)];
+  },
+};
+
+const setBusy: ActionDef<{ busy: boolean }> = {
+  permission: 'presence',
+  parse(args) {
+    const a = obj(args);
+    return a && typeof a.busy === 'boolean' ? { busy: a.busy } : null;
+  },
+  predict: (_ctx, self, { busy }) => set(self, 'status', busy ? 'busy' : 'active'),
+};
+
+/** "Be right back": on, or off again. Either way the other own status (do not disturb) ends with it; off leaves any other status alone. */
+const setBrb: ActionDef<{ brb: boolean }> = {
+  permission: 'presence',
+  parse(args) {
+    const a = obj(args);
+    return a && typeof a.brb === 'boolean' ? { brb: a.brb } : null;
+  },
+  predict: (_ctx, self, { brb }) => (brb ? set(self, 'status', 'brb') : self.status === 'brb' ? set(self, 'status', 'active') : []),
+};
+
+/** The longest status text, in code points. */
+export const STATUS_TEXT_MAX = 80;
+
+const setText: ActionDef<{ text: string }> = {
+  permission: 'presence',
+  parse(args) {
+    const a = obj(args);
+    // The rules of names.ts for what others read: nothing invisible, nothing that turns the direction of writing, 80 code points.
+    return a && typeof a.text === 'string' ? { text: cleanLine(a.text, STATUS_TEXT_MAX) } : null;
+  },
+  predict: (_ctx, self, { text }) => set(self, 'statusText', text),
+};
+
+const raiseHand: ActionDef<{ raised: boolean }> = {
+  permission: 'social',
+  parse(args) {
+    const a = obj(args);
+    return a && typeof a.raised === 'boolean' ? { raised: a.raised } : null;
+  },
+  predict: (_ctx, self, { raised }) => set(self, 'handRaised', raised),
+};
+
+/** Actions that the client applies before the server answers. */
+export const ACTIONS = {
+  'move.step': step,
+  'move.face': face,
+  'move.sit': sit,
+  'presence.setBusy': setBusy,
+  'presence.setBrb': setBrb,
+  'presence.setText': setText,
+  'social.raiseHand': raiseHand,
+} as const satisfies Record<string, ActionDef<any>>;
+
+export type ActionName = keyof typeof ACTIONS;
+export const isActionName = (v: unknown): v is ActionName => typeof v === 'string' && Object.hasOwn(ACTIONS, v);
+
+/** Actions that only the server can execute. The client sends them and waits for the patches. */
+export const SERVER_ACTIONS = {
+  'move.toDesk': 'move',
+  'move.toMember': 'move',
+  'presence.report': 'presence',
+  /** "Feierabend" (docs/architecture/08-presence-end-of-day.md): out of the office for everyone at once; the page looks on until `presence.back`. Not for guests. */
+  'presence.feierabend': 'presence',
+  /** "Ich bin wieder da": back in after "Feierabend". */
+  'presence.back': 'presence',
+  /** "Rückgängig" within ten seconds of "Feierabend": back where one stood (`FEIERABEND_UNDO_MS`). */
+  'presence.undo': 'presence',
+  'social.wave': 'social',
+  'social.follow': 'social',
+  'social.unfollow': 'social',
+  'group.lock': 'group.lock',
+  'group.unlock': 'group.lock',
+  'group.knock': 'social',
+  'outfit.save': 'outfit',
+  'desk.claim': 'desk.claim',
+  'desk.release': 'desk.claim',
+  'desk.assign': 'admin.desks',
+  'desk.unassign': 'admin.desks',
+  'guest.admit': 'admin.guests',
+  'guest.deny': 'admin.guests',
+  'member.setRole': 'admin.members',
+  'member.kick': 'admin.members',
+  /** Petting the office pet: hearts over it for everyone. */
+  'pet.pat': 'social',
+} as const satisfies Record<string, Permission>;
+
+export type ServerActionName = keyof typeof SERVER_ACTIONS;
+export const isServerActionName = (v: unknown): v is ServerActionName => typeof v === 'string' && Object.hasOwn(SERVER_ACTIONS, v);

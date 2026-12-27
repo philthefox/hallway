@@ -1,0 +1,37 @@
+/* The pages that are not the office: what the state-page template of the kit (`.vo-state`) needs around it. Classes `.vo-*` only, values from tokens.css only. */
+.vo-state-brand { display: inline-block; flex: none; width: 28px; height: 28px; }
+.vo-state-brand-tile { fill: var(--vo-color-brand-tile); }
+.vo-state-brand-glyph { fill: var(--vo-color-brand-glyph); }
+/* Working: the h blinks in steps, as the things of the map do. It stands still for whoever asked for less motion. */
+.vo-state-brand.is-working > .vo-state-brand-glyph { animation: vo-blink 1.2s steps(2, end) infinite; }
+@media (prefers-reduced-motion: reduce) { .vo-state-brand.is-working > .vo-state-brand-glyph { animation: none; } }
+[data-motion='reduced'] .vo-state-brand.is-working > .vo-state-brand-glyph { animation: none; }
+
+.vo-state-line { display: flex; align-items: center; gap: var(--vo-space-md); margin: 0; color: var(--vo-color-text-muted); font: var(--vo-text-subtitle); }
+.vo-state-said { display: flex; flex-direction: column; gap: var(--vo-space-xs); }
+.vo-state-said > p { margin: 0; }
+.vo-state-detail { color: var(--vo-color-text-subtle); font: var(--vo-text-caption); overflow-wrap: anywhere; }
+.vo-state-form { display: flex; flex-direction: column; align-items: stretch; gap: var(--vo-space-xs); padding-top: var(--vo-space-lg); border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-state-form--first { padding-top: 0; border-top: 0; }
+.vo-state-form > .vo-btn { align-self: flex-start; margin-top: var(--vo-space-3xs); }
+.vo-state-formtitle { margin: 0; color: var(--vo-color-text-default); font: var(--vo-text-body-strong); }
+.vo-state-foot { width: 100%; padding-top: var(--vo-space-md); border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-state-langs { display: flex; gap: var(--vo-space-md); }
+.vo-state-lang { min-height: var(--vo-control-height-sm); margin: 0; padding: 0; border: 0; border-radius: var(--vo-radius-tag); background: transparent; color: var(--vo-color-text-muted); font: var(--vo-text-caption); cursor: pointer; }
+.vo-state-lang:hover { border: 0; color: var(--vo-color-text-default); text-decoration: underline; }
+.vo-state-lang:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-state-lang[aria-pressed='true'] { color: var(--vo-color-text-default); font: var(--vo-text-caption-strong); }
+
+/* The Wartebereich: the office behind a veil, and a card that says what is going on. */
+.vo-veil { position: absolute; inset: 0; z-index: var(--vo-layer-modal); display: grid; place-items: center; padding: var(--vo-space-lg); background: var(--vo-color-scrim); }
+.vo-veil-card { width: 100%; max-width: var(--vo-state-width); display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-sm); padding: var(--vo-space-2xl); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); box-shadow: var(--vo-elevation-4); color: var(--vo-color-text-muted); font: var(--vo-text-body); }
+.vo-veil-card > p { margin: 0; }
+.vo-veil-title { margin: 0; color: var(--vo-color-text-default); font: var(--vo-text-title); letter-spacing: var(--vo-tracking-title); }
+
+/* "Try the demo": the outfits to pick from, as a row of figures; the chosen one framed. */
+.vo-demo-looks { display: flex; flex-wrap: wrap; gap: var(--vo-space-xs); margin: var(--vo-space-xs) 0 0; padding: 0; border: 0; }
+.vo-demo-looks > legend { margin-bottom: var(--vo-space-3xs); padding: 0; }
+.vo-demo-look { position: relative; display: grid; place-items: center; padding: var(--vo-space-3xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-control); border-radius: var(--vo-radius-tag); cursor: pointer; }
+.vo-demo-look > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.vo-demo-look.is-on { border-color: var(--vo-color-bg-selected); box-shadow: inset 0 0 0 1px var(--vo-color-bg-selected); }
+.vo-demo-look:focus-within { box-shadow: var(--vo-focus-shadow); }

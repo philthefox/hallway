@@ -1,0 +1,246 @@
+/* The style sheet of the package `ui/pane`: the pane and its views, the Profil, the search, the palette and the cluster. Classes `.vo-*` only, values from tokens.css only. */
+
+/* ---- the chrome at the top: search (left) and cluster (right) ---- */
+.vo-chrome { display: inline-flex; align-items: center; min-height: var(--vo-chrome-height); max-width: 100%; background: var(--vo-color-bg-chrome); border: var(--vo-chrome-border); border-radius: var(--vo-radius-overlay); box-shadow: var(--vo-chrome-shadow); color: var(--vo-color-text-default); font: var(--vo-text-body); }
+.vo-chrome-search { position: relative; gap: var(--vo-space-xs); height: var(--vo-chrome-height); margin: 0; padding: 0 var(--vo-space-sm); cursor: pointer; }
+.vo-chrome-search:hover { background: var(--vo-color-bg-chrome-hover); color: var(--vo-color-text-on-hover); }
+.vo-chrome-search:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); }
+.vo-chrome-search .vo-icon { color: var(--vo-color-text-muted); }
+.vo-chrome-search .vo-chrome-word { min-width: 96px; text-align: left; color: var(--vo-color-text-muted); }
+/* Under the pointer the button takes the hover pair of the chrome: everything on it follows, or the word stays in a colour made for the resting background. */
+.vo-chrome-search:hover .vo-icon, .vo-chrome-search:hover .vo-chrome-word, .vo-chrome-search:hover kbd { color: inherit; }
+.vo-chrome-search:hover kbd { border-color: currentColor; background: transparent; }
+.vo-chrome-keys { display: inline-flex; gap: var(--vo-space-4xs); }
+.vo-chrome-keys kbd { min-width: 20px; padding: 0 var(--vo-space-3xs); border: var(--vo-border-width-hairline) solid var(--vo-color-border-chrome); border-radius: var(--vo-radius-tag); font: var(--vo-text-mono-caption); color: var(--vo-color-text-muted); text-align: center; }
+.vo-chrome-item { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--vo-space-2xs); min-width: var(--vo-chrome-height); height: var(--vo-chrome-height); margin: 0; padding: 0 var(--vo-space-sm); border: 0; border-radius: var(--vo-radius-container); background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); white-space: nowrap; cursor: pointer; }
+.vo-chrome-item .vo-icon { color: var(--vo-color-text-muted); }
+.vo-chrome-item:hover { background: var(--vo-color-bg-chrome-hover); color: var(--vo-color-text-on-hover); }
+.vo-chrome-item:hover .vo-icon { color: inherit; }
+.vo-chrome-item:active { background: var(--vo-color-bg-chrome-pressed); }
+.vo-chrome-item:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+.vo-chrome-item[aria-expanded='true'], .vo-chrome-item[aria-pressed='true'] { background: var(--vo-color-bg-chrome-pressed); color: var(--vo-color-text-on-hover); font: var(--vo-text-body-strong); }
+.vo-chrome-item[aria-expanded='true']::after, .vo-chrome-item[aria-pressed='true']::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; background: currentColor; }
+.vo-chrome-word { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.vo-chrome-word b { font: inherit; font-variant-numeric: tabular-nums; }
+.vo-chrome-badge { min-width: 18px; padding: 0 var(--vo-space-3xs); border-radius: var(--vo-radius-pill); background: var(--vo-color-here-fill); color: var(--vo-color-text-on-here); font: var(--vo-text-caption-strong); text-align: center; }
+.vo-chrome-cluster { max-width: calc(100cqw - 2 * var(--vo-gutter) - var(--vo-inset-right)); }
+.vo-pile { display: inline-flex; align-items: center; }
+.vo-pile > * { flex: none; border-radius: var(--vo-radius-pill); box-shadow: 0 0 0 var(--vo-border-width-surface) var(--vo-color-bg-chrome); }
+.vo-pile > * + * { margin-left: calc(-1 * var(--vo-pile-overlap)); }
+@container map (max-width: 1023px) {
+  /* Hidden from the eye only: the word stays the name of its button. */
+  .vo-chrome-cluster .vo-chrome-word { position: absolute; width: 1px; min-width: 0; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@container map (max-width: 639px) {
+  .vo-chrome-keys { display: none; }
+  .vo-chrome-search .vo-chrome-word { position: absolute; width: 1px; min-width: 0; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .vo-chrome-search { padding: 0; width: var(--vo-chrome-height); justify-content: center; }
+  .vo-chrome-item { padding: 0 var(--vo-space-xs); }
+  .vo-chrome-cluster { max-width: calc(100cqw - 3 * var(--vo-gutter) - var(--vo-chrome-height)); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .vo-chrome-cluster > * { flex: none; }
+  .vo-pile > * + * { display: none; }
+}
+
+/* ---- the pane ---- */
+.vo-pane { position: relative; display: flex; flex-direction: column; min-width: 0; height: 100%; background: var(--vo-color-bg-surface); color: var(--vo-color-text-default); border-left: var(--vo-border-width-surface) solid var(--vo-color-border-surface); box-shadow: var(--vo-elevation-2); }
+.vo-pane > .vo-paneshell { flex: 1; min-height: 0; }
+/* The cluster as the view switch of the docked pane: a row at its top, in the place of the tabs. */
+.vo-pane-switch { flex: none; display: flex; align-items: center; gap: var(--vo-space-3xs); min-width: 0; padding: var(--vo-space-xs); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); font: var(--vo-text-body); }
+/* 320 px (360 from 1440) for three buttons: the people and the rooms take what they need, the calendar the rest.
+   The count is never cut (the number alone, see Cluster.tsx); the subject of the next entry is, after its time,
+   and the whole is in the name and the tooltip of the button. Without the calendar the two share the row. */
+.vo-pane-switch > .vo-chrome-item { flex: none; min-width: 0; padding: 0 var(--vo-space-xs); }
+.vo-pane-switch > [data-testid='cluster-today'] { flex: 1 1 auto; }
+.vo-pane-switch:not(:has(> [data-testid='cluster-today'])) > .vo-chrome-item { flex: 1 1 0; }
+.vo-pane-switch .vo-pile { flex: none; }
+.vo-pane-switch .vo-pile > * + * { margin-left: calc(-1 * var(--vo-pile-overlap) + 2px); }
+.vo-pane-switch [data-testid='cluster-count'] { flex: none; font-variant-numeric: tabular-nums; }
+/* 320 px wide (under 1440 of map): two faces, and the next entry without the calendar icon (its time says what it is, its name says "Kalender"), so that more of its subject is read. */
+@container map (max-width: 1439px) {
+  .vo-pane-switch .vo-pile > :nth-child(n+3) { display: none; }
+  .vo-pane-switch [data-testid='cluster-today']:has(.vo-chrome-subject) > .vo-icon { display: none; }
+}
+.vo-pane-switch .vo-chrome-word { display: flex; gap: 0.3em; min-width: 0; max-width: none; overflow: hidden; white-space: nowrap; }
+.vo-pane-switch .vo-chrome-word b { flex: none; }
+/* Pressed, a button is set in bold: its width is that of the bold words from the start, so the row does not move when the view changes. */
+.vo-pane-switch [data-text] { display: inline-grid; }
+.vo-pane-switch [data-text]::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font: var(--vo-text-body-strong); }
+.vo-pane-switch .vo-chrome-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vo-pane--overlay { box-shadow: var(--vo-elevation-3); }
+.vo-pane.is-full { width: 100cqw; border-left: 0; }
+.vo-pane--sheet { width: 100%; border-left: 0; border-top: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay) var(--vo-radius-overlay) 0 0; box-shadow: var(--vo-elevation-4); overflow: hidden; }
+.vo-pane-handle { flex: none; display: grid; place-items: center; width: 100%; height: var(--vo-space-xl); margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.vo-pane-handle::before { content: ''; width: 36px; height: 4px; border-radius: var(--vo-radius-pill); background: var(--vo-color-border-control); }
+.vo-pane-handle:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow-inset); }
+@media (prefers-reduced-motion: no-preference) {
+  .vo-pane--beside, .vo-pane--overlay { animation: vo-pane-in var(--vo-duration-normal) var(--vo-easing-enter); }
+  .vo-pane--sheet { animation: vo-pane-up var(--vo-duration-normal) var(--vo-easing-enter); transition: height var(--vo-duration-normal) var(--vo-easing-standard); }
+}
+@keyframes vo-pane-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes vo-pane-up { from { transform: translateY(24px); opacity: 0; } }
+
+/* One inset for the content of every view: the body's 8 px and 8 px more, so text, fields and buttons start 16 px from the edge. Backgrounds of rows and boxes reach out to the body's 8. */
+.vo-pane-tools { display: flex; flex-direction: column; gap: var(--vo-space-xs); padding: var(--vo-space-xs); }
+.vo-pane-toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-2xs); }
+.vo-pane-count { flex: 1 0 100%; min-width: 0; font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+/* A quiet button that starts a line of the tools has its words on the inset, not its edge. */
+.vo-pane-count + .vo-btn--quiet { margin-left: calc(-1 * var(--vo-space-sm)); }
+.vo-pane-note { margin: 0; padding: 0 var(--vo-space-xs); font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-pane-warn { margin: 0; padding: 0 var(--vo-space-xs); font: var(--vo-text-caption-strong); color: var(--vo-color-danger-text); }
+.vo-pane-warn:empty, .vo-pane-going:empty, .vo-pane-note:empty { display: none; }
+/* In the tools and in a box, the padding of the container is the inset already. */
+.vo-pane-tools > .vo-pane-note, .vo-pane-tools > .vo-pane-warn, .vo-pane-empty .vo-pane-warn, .vo-pane-empty .vo-pane-note { padding: 0; }
+.vo-pane-going { margin: 0; padding: var(--vo-space-2xs) var(--vo-space-xs); border-radius: var(--vo-radius-control-sm); background: var(--vo-color-here-tint); color: var(--vo-color-text-default); font: var(--vo-text-caption-strong); }
+.vo-pane-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--vo-space-xs); margin: var(--vo-space-xs) 0; padding: var(--vo-space-md) var(--vo-space-xs); border-radius: var(--vo-radius-container); background: var(--vo-color-bg-subtle); }
+.vo-pane-empty p { margin: 0; }
+.vo-pane-head { display: flex; align-items: center; gap: var(--vo-space-xs); height: 32px; margin: 0; padding: 0 var(--vo-space-xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-pane-head > span[aria-hidden], .vo-pane-head > span[data-testid='book-free-count'] { margin-left: auto; font: var(--vo-text-mono-caption); color: var(--vo-color-text-subtle); }
+.vo-pane-head--here { color: var(--vo-color-here-text); }
+.vo-pane-fold { display: inline-flex; align-items: center; gap: var(--vo-space-3xs); margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.vo-pane-fold:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); border-radius: var(--vo-radius-control-sm); }
+.vo-pane-person { height: 48px; min-height: 48px; }
+.vo-pane-face { position: relative; flex: none; display: inline-grid; }
+.vo-pane-face > :last-child { position: absolute; right: -3px; bottom: -3px; }
+.vo-pane-hand { display: inline-flex; margin-left: var(--vo-space-3xs); vertical-align: middle; color: var(--vo-color-here-text); }
+.vo-pane-reveal { opacity: 0; }
+.vo-pane-person:hover .vo-pane-reveal, .vo-pane-person:focus-within .vo-pane-reveal { opacity: 1; }
+@media (hover: none) { .vo-pane-reveal { opacity: 1; } }
+
+.vo-pane-rooms, .vo-pane-people, .vo-pane-agenda { margin: 0; padding: 0; list-style: none; }
+.vo-pane-room { padding: var(--vo-space-2xs) 0; border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-pane-room:first-child { border-top: 0; }
+.vo-pane-room.is-here { border-radius: var(--vo-radius-container); background: var(--vo-color-here-tint); border-top-color: transparent; }
+.vo-pane-room.is-here + .vo-pane-room { border-top-color: transparent; }
+.vo-pane-roomname { margin: 0; }
+.vo-pane-faces { display: inline-flex; align-items: center; gap: var(--vo-space-4xs); }
+.vo-pane-here { font: var(--vo-text-caption-strong); color: var(--vo-color-here-text); }
+/* On the tint of the room one is in, the accent is too pale for small text (4.08 in the light theme): the text colour of the page there. */
+.vo-pane-room.is-here .vo-pane-here { color: var(--vo-color-text-default); }
+.vo-pane-marks, .vo-pane-booking, .vo-pane-actions, .vo-pane-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-2xs) var(--vo-space-xs); margin: 0; padding: var(--vo-space-3xs) var(--vo-space-xs); }
+.vo-pane-marks:empty { display: none; }
+.vo-pane-booking { font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-pane-booking.is-now { color: var(--vo-color-meeting-text); }
+.vo-pane-facts { font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-pane-people { padding-left: var(--vo-space-md); }
+.vo-pane-inroom { min-height: var(--vo-row-1); }
+.vo-pane-tag { display: inline-flex; align-items: center; gap: var(--vo-space-3xs); padding: 0 var(--vo-space-2xs); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-subtle); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-pane-now { font: var(--vo-text-caption-strong); color: var(--vo-color-meeting-text); }
+.vo-pane-entry { display: flex; align-items: flex-start; gap: var(--vo-space-sm); padding: var(--vo-space-xs); border-top: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); }
+.vo-pane-entry:first-child { border-top: 0; }
+.vo-pane-entry.is-now { border-radius: var(--vo-radius-container); background: var(--vo-color-meeting-tint); border-top-color: transparent; }
+/* Where the tint is no colour (the contrast themes), the running entry keeps a frame. */
+[data-theme='contrast'] .vo-pane-entry.is-now { box-shadow: inset 0 0 0 var(--vo-border-width-hairline) var(--vo-color-meeting-text); }
+.vo-pane-entry.is-past, .vo-pane-entry.is-declined { color: var(--vo-color-text-muted); }
+/* When, as a column of its own: the face of the interface with figures of one width, so the times stand under each other. Wide enough for "10:30 AM" and "Ganztägig". */
+.vo-pane-entry-time { flex: none; width: 64px; font: var(--vo-text-body); font-variant-numeric: tabular-nums; }
+.vo-pane-entry-time small { display: block; font: var(--vo-text-caption); font-variant-numeric: tabular-nums; color: var(--vo-color-text-muted); }
+/* "Ganztägig" is a label, not a time: small and quiet, on the line of the title. */
+.vo-pane-entry-time.is-allday { font: var(--vo-text-caption); line-height: 20px; color: var(--vo-color-text-muted); overflow-wrap: anywhere; }
+.vo-pane-entry-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--vo-space-4xs); font: var(--vo-text-caption); }
+.vo-pane-entry-text b { font: var(--vo-text-body-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-pane-entry-text .vo-pane-tag, .vo-pane-entry-text .vo-pane-now { align-self: flex-start; }
+.vo-pane-entry-do { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--vo-space-2xs); }
+.vo-pane-entry-do:empty { display: none; }
+
+/* ---- the day view ("Heute") ---- */
+.vo-today-day { display: flex; align-items: center; gap: var(--vo-space-xs); min-height: var(--vo-control-height-md); padding: 0 var(--vo-space-3xs) 0 var(--vo-space-xs); }
+.vo-today-date { flex: 1; min-width: 0; margin: 0; font: var(--vo-text-body-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vo-today-nav { flex: none; display: flex; align-items: center; gap: var(--vo-space-4xs); }
+.vo-today-nav > .vo-btn { margin-right: var(--vo-space-3xs); }
+.vo-today-section { margin-top: var(--vo-space-xs); }
+.vo-today-none { padding-top: var(--vo-space-3xs); padding-bottom: var(--vo-space-xs); }
+/* In the day the actions go under the words, at the inset of the title: the title keeps the width of the row, and the buttons line up from row to row. */
+.vo-today-section .vo-pane-entry { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--vo-space-sm); }
+.vo-today-section .vo-pane-entry-do { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; margin-top: var(--vo-space-2xs); }
+.vo-today-plan { padding: var(--vo-space-xs) var(--vo-space-xs) 0; }
+
+/* ---- the state of a room, as a mark and a word ---- */
+.vo-roomstate { display: inline-flex; align-items: center; gap: var(--vo-space-3xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); white-space: nowrap; }
+.vo-roomstate--free { color: var(--vo-color-success-text); }
+.vo-roomstate--live { color: var(--vo-color-meeting-text); }
+.vo-roomstate--locked { color: var(--vo-color-danger-text); }
+.vo-roomstate--soon { color: var(--vo-color-warning-text); }
+
+/* ---- booking ---- */
+.vo-book { display: flex; flex-direction: column; gap: var(--vo-space-xs); }
+.vo-book-days, .vo-book-lengths, .vo-book-times { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--vo-space-2xs); padding: 0 var(--vo-space-xs); }
+.vo-book-days .vo-input { flex: 1; min-width: 132px; }
+.vo-book-times > * { flex: 1; min-width: 0; }
+.vo-book .vo-btn[aria-pressed='true'] { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-book > .vo-field { padding: 0 var(--vo-space-xs); }
+.vo-book-check { display: flex; align-items: center; gap: var(--vo-space-xs); min-height: var(--vo-row-compact); padding: 0 var(--vo-space-xs); font: var(--vo-text-caption); cursor: pointer; }
+.vo-book-rooms { display: flex; flex-direction: column; gap: var(--vo-space-4xs); }
+.vo-book-row { display: flex; align-items: center; gap: var(--vo-space-2xs); }
+.vo-book-row > .vo-radio { flex: 1; min-width: 0; }
+.vo-book-word { font: var(--vo-text-caption); color: var(--vo-color-success-text); white-space: nowrap; }
+.vo-book-row.is-taken .vo-book-word { color: var(--vo-color-text-muted); }
+.vo-book-row .vo-radio[aria-checked='true'] .vo-book-word, .vo-book-row .vo-radio:hover .vo-book-word { color: inherit; }
+.vo-book-next { flex: none; }
+.vo-book-taken { margin: 0; padding: 0 var(--vo-space-2xs) 0 var(--vo-space-xl); font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-book-taken .is-clash { color: var(--vo-color-danger-text); font: var(--vo-text-caption-strong); }
+.vo-book-chips, .vo-book-matches { display: flex; flex-wrap: wrap; gap: var(--vo-space-2xs); margin: 0; padding: 0; list-style: none; }
+.vo-book-matches:empty, .vo-book-chips:empty { display: none; }
+.vo-book-chip { display: inline-flex; align-items: center; gap: var(--vo-space-3xs); max-width: 100%; padding-left: var(--vo-space-xs); border-radius: var(--vo-radius-pill); background: var(--vo-color-bg-subtle); font: var(--vo-text-caption-strong); }
+.vo-book-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-book-sentence { flex: 1; min-width: 0; font: var(--vo-text-caption); color: var(--vo-color-text-muted); overflow: hidden; text-overflow: ellipsis; }
+.vo-strip { padding: var(--vo-space-2xs) var(--vo-space-xs) 0; }
+.vo-strip-track { position: relative; height: 16px; border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-subtle); overflow: hidden; }
+.vo-strip-track i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.vo-strip-taken { background: var(--vo-color-text-subtle); }
+.vo-strip-taken.is-asked { opacity: 0.6; }
+.vo-strip-mine { background: var(--vo-color-action-primary); box-shadow: inset 0 0 0 var(--vo-border-width-hairline) var(--vo-color-action-primary-edge); }
+.vo-strip-mine.is-clash { background: var(--vo-color-danger-fill); }
+.vo-strip-hours { position: relative; height: 16px; font: var(--vo-text-caption-xs); color: var(--vo-color-text-subtle); }
+.vo-strip-hours span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.vo-strip-hours span:first-child { transform: none; }
+.vo-strip-hours span:last-child { transform: translateX(-100%); }
+@container map (max-width: 639px) {
+  .vo-pane .vo-paneshell-foot { flex-wrap: wrap; gap: var(--vo-space-xs); padding: var(--vo-space-xs) var(--vo-space-sm); }
+  .vo-book-sentence { flex-basis: 100%; }
+}
+
+/* ---- the Profil ---- */
+.vo-profil { position: fixed; z-index: var(--vo-layer-popover); display: flex; flex-direction: column; gap: var(--vo-space-sm); width: min(var(--vo-popover-width), calc(100vw - 2 * var(--vo-gutter))); padding: var(--vo-space-md); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); box-shadow: var(--vo-elevation-3); font: var(--vo-text-body); }
+.vo-profil:focus { outline: none; }
+.vo-profil:focus-visible { box-shadow: var(--vo-elevation-3), var(--vo-focus-shadow); }
+.vo-profil--sheet { left: 0; right: 0; bottom: 0; width: auto; max-height: 60vh; overflow-y: auto; border-radius: var(--vo-radius-overlay) var(--vo-radius-overlay) 0 0; box-shadow: var(--vo-elevation-4); }
+.vo-profil-head { display: flex; align-items: flex-start; gap: var(--vo-space-sm); }
+.vo-profil-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--vo-space-4xs); }
+.vo-profil-who h2 { margin: 0; font: var(--vo-text-subtitle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-profil-line { display: flex; align-items: center; gap: var(--vo-space-2xs); font: var(--vo-text-caption); color: var(--vo-color-text-muted); }
+.vo-profil-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vo-space-2xs); }
+.vo-profil .vo-pane-note { padding: 0; }
+
+/* ---- the palette ---- */
+.vo-palette { position: fixed; z-index: var(--vo-layer-modal); top: 12vh; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; width: min(var(--vo-palette-width), calc(100vw - 2 * var(--vo-gutter))); max-height: min(480px, 76vh); border: var(--vo-border-width-surface) solid var(--vo-color-border-surface); border-radius: var(--vo-radius-overlay); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); box-shadow: var(--vo-elevation-4); font: var(--vo-text-body); overflow: hidden; }
+.vo-palette-field { flex: none; display: flex; align-items: center; gap: var(--vo-space-xs); height: var(--vo-row-2); padding: 0 var(--vo-space-md); border-bottom: var(--vo-border-width-hairline) solid var(--vo-color-border-hairline); color: var(--vo-color-text-muted); }
+.vo-palette-input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: var(--vo-color-text-default); font: var(--vo-text-body); outline: none; }
+.vo-palette-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--vo-space-2xs); }
+.vo-palette-head { padding: var(--vo-space-xs) var(--vo-space-xs) var(--vo-space-3xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-palette-item { display: flex; align-items: center; gap: var(--vo-space-sm); min-height: var(--vo-row-1); padding: var(--vo-space-3xs) var(--vo-space-xs); border-radius: var(--vo-radius-control-sm); cursor: pointer; }
+.vo-palette-item .vo-icon { flex: none; color: var(--vo-color-text-muted); }
+.vo-palette-item.is-active { background: var(--vo-color-bg-selected); color: var(--vo-color-text-on-selected); }
+.vo-palette-item.is-active .vo-icon, .vo-palette-item.is-active small, .vo-palette-item.is-active .vo-roomstate, .vo-palette-item.is-active .vo-palette-verb { color: inherit; }
+.vo-palette-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vo-palette-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-palette-text small { font: var(--vo-text-caption); color: var(--vo-color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vo-palette-verb { flex: none; font: var(--vo-text-caption); color: var(--vo-color-text-subtle); }
+.vo-palette-verb:empty { display: none; }
+.vo-palette-none { margin: 0; padding: var(--vo-space-md); color: var(--vo-color-text-muted); }
+
+/* ---- the weather at the office: a small chip under the cluster, and the card of the office pet ---- */
+.vo-slot-tr { display: flex; flex-direction: column; align-items: flex-end; gap: var(--vo-space-2xs); }
+.vo-weather { gap: var(--vo-space-3xs); min-height: var(--vo-control-height-sm); padding: 0 var(--vo-space-xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); }
+.vo-weather-mark { flex: none; }
+.vo-petcard { width: min(280px, calc(100vw - 2 * var(--vo-gutter))); }
+
+/* ---- Aya: where someone works today ---------------------------------------------------------- */
+.vo-pane-aya { display: inline-flex; margin-left: var(--vo-space-3xs); vertical-align: middle; color: var(--vo-color-text-muted); }
+.vo-profil-aya { flex-wrap: wrap; }
+.vo-profil-aya-note { color: var(--vo-color-text-subtle); }
+.vo-profil-aya-link { color: var(--vo-color-action-strong); text-decoration: underline; text-underline-offset: 2px; }
+.vo-profil-aya-link:focus-visible { outline: none; box-shadow: var(--vo-focus-shadow); border-radius: var(--vo-radius-tag); }
+
+/* The label of the public demo, next to the weather: what the visitor sees is made up. */
+.vo-demo-badge { gap: var(--vo-space-3xs); min-height: var(--vo-control-height-sm); padding: 0 var(--vo-space-xs); background: var(--vo-color-warning-bg); color: var(--vo-color-warning-text); font: var(--vo-text-caption); }
+.vo-demo-badge > strong { font: var(--vo-text-caption-strong); }

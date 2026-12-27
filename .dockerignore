@@ -1,0 +1,24 @@
+**/node_modules
+**/dist
+data
+concept
+apps/desktop
+apps/bots
+.git
+.env
+**/.env
+.env.*
+**/.env.*
+!**/.env.example
+# Names and addresses of people. The server reads a seating file when it is there, but it is no
+# part of the image: mount it and set SEATING_PATH.
+maps/*.seating.json
+# What exists for tests only is no part of the image: the tests themselves, the stand-in for
+# Microsoft, and what starts a test server. Nothing the server runs imports them (hardening.test.ts
+# checks that), and a production server refuses the settings that would point it at a stand-in.
+**/*.test.ts
+**/*.test.tsx
+apps/server/src/mock-microsoft.ts
+apps/server/src/mock-microsoft-cli.ts
+apps/server/src/testkit.ts
+apps/server/src/test-guard.ts

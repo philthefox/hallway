@@ -1,0 +1,34 @@
+node_modules
+dist
+data/*.sqlite*
+.DS_Store
+*.log
+.env
+deploy/.env
+apps/desktop/dist
+apps/desktop/test-results
+apps/teams-app/dist
+# Avatar imports name people (docs/architecture, "Avatars like in Gather"): never in the repository.
+*.avatars.json
+avatars*.json
+# Secrets and local state: never in the repository.
+.env.*
+!.env.example
+!deploy/.env.example
+.railway
+*.sqlite
+*.sqlite-*
+data/
+logs/
+test-results/
+playwright-report/
+blob-report/
+.claude/
+.worktrees/
+worktrees/
+*.pem
+*.key
+# The source export of a Gather space (see packages/map-tools/src/gather/import.ts).
+maps/gather/*.txt
+# Seating files name real people.
+maps/*.seating.json

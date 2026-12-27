@@ -1,0 +1,17 @@
+{$OFFICE_HOST} {
+	encode zstd gzip
+	# The metrics are for the host itself, not for the internet. The office asks for METRICS_TOKEN
+	# on top, and has no such route without one.
+	respond /metrics 404
+	# Caddy replaces X-Forwarded-For with the address it sees, unless it is told to trust who is in
+	# front of it. The office counts on that (TRUST_PROXY=1): do not add trusted_proxies here
+	# without raising TRUST_PROXY by the number of proxies added.
+	reverse_proxy office:8787
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		# The office carries no audio or video. Calls are Teams meetings, which open in Teams.
+		Permissions-Policy "camera=(), microphone=(), display-capture=()"
+	}
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@vo/desktop",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Desktop wrapper for Hallway, the virtual office",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke",
+    "dist": "electron-builder --config electron-builder.config.cjs --publish never",
+    "dist:mac": "electron-builder --config electron-builder.config.cjs --publish never --mac",
+    "dist:win": "electron-builder --config electron-builder.config.cjs --publish never --win",
+    "test": "playwright test",
+    "typecheck": "node --check main.cjs && node --check preload.cjs && node --check lib/policy.cjs && node --check lib/pending.cjs && node --check lib/updates.cjs && node --check setup/setup.js && node --check electron-builder.config.cjs && node --check build/after-pack.cjs && tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "author": "Hallway"
+}

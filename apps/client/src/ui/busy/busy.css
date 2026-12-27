@@ -1,0 +1,55 @@
+/* The busy office (docs/architecture/06-aya-busy-office.md): what the page lays over the map, and its lists and cards in the pane. */
+.vo-busy-overlay { position: absolute; inset: 0; z-index: var(--vo-layer-map-overlay); pointer-events: none; overflow: hidden; }
+.vo-busy-overlay > * { position: absolute; left: 0; top: 0; pointer-events: auto; }
+.vo-busy-hit { padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--vo-radius-tag); }
+.vo-busy-hit:focus-visible, .vo-busy-tickertext:focus-visible { outline: var(--vo-border-width-strong) solid var(--vo-color-focus-ring); }
+.vo-busy-tickertext { display: flex; align-items: center; overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--vo-color-text-on-primary); font-family: var(--vo-font-mono, ui-monospace, monospace); line-height: 1; white-space: nowrap; cursor: pointer; text-align: left; }
+.vo-busy-tickertext > span { display: inline-block; padding-left: 100%; animation: vo-busy-scroll 14s linear infinite; }
+.vo-busy-tickertext.is-still > span { padding-left: 2px; animation: none; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@keyframes vo-busy-scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+.vo-busy-more, .vo-busy-badge, .vo-busy-burst { display: flex; align-items: center; justify-content: center; pointer-events: none; font: var(--vo-text-caption-strong); line-height: 1; white-space: nowrap; }
+.vo-busy-more { color: var(--vo-color-text-muted); }
+.vo-busy-badge { width: auto !important; min-width: 0; padding: 0 var(--vo-space-2xs); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); box-shadow: var(--vo-elevation-1); overflow: visible; }
+.vo-busy-burst { width: auto !important; padding: 0 var(--vo-space-3xs); border-radius: var(--vo-radius-tag); background: var(--vo-color-bg-raised); color: var(--vo-color-text-default); box-shadow: var(--vo-elevation-1); }
+.vo-busy-icon { flex: none; image-rendering: pixelated; }
+.vo-busy-list { margin: 0; padding: 0; list-style: none; }
+.vo-busy-row { align-items: center; }
+.vo-busy-rowmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--vo-space-xs); padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+span.vo-busy-rowmain { cursor: default; }
+.vo-busy-rowmain small { color: var(--vo-color-text-subtle); }
+.vo-busy-section { margin-top: var(--vo-space-md); }
+.vo-busy-heading { display: flex; align-items: center; gap: var(--vo-space-xs); min-height: 32px; margin: var(--vo-space-xs) 0 0; padding: 0 var(--vo-space-xs); font: var(--vo-text-caption-strong); color: var(--vo-color-text-muted); text-transform: none; }
+.vo-busy-stage + .vo-busy-stage { margin-top: var(--vo-space-xs); }
+.vo-busy-card { display: flex; flex-direction: column; gap: var(--vo-space-2xs); }
+.vo-busy-card p { margin: 0; }
+.vo-busy-cardhead { display: flex; align-items: center; gap: var(--vo-space-xs); font: var(--vo-text-body-strong); }
+
+/*
+ * Live data from Aya, learnable at a glance: every thing of the map that Aya feeds carries the same small
+ * tag (Aya blue, a dot, the word, its number; none for nought), standing on the top corner of the thing so
+ * that it never covers what the thing shows, lights up under the pointer and the keyboard, and gives a
+ * short cue when it changed. All of it in screen space and CSS: the map is not drawn again for any of it.
+ */
+.vo-busy-hit { position: absolute; overflow: visible; transition: box-shadow var(--vo-duration-fast) var(--vo-easing-standard); }
+.vo-busy-hit:hover, .vo-busy-hit:focus-visible { box-shadow: 0 0 0 var(--vo-border-width-strong) var(--vo-color-action-primary), 0 0 0 calc(2 * var(--vo-border-width-strong)) var(--vo-color-bg-surface); }
+.vo-busy-tag {
+  position: absolute; right: 0; top: 0; transform: translate(45%, -95%);
+  display: inline-flex; align-items: center; gap: 3px; height: 16px; padding: 0 5px 0 4px;
+  border-radius: var(--vo-radius-pill); background: var(--vo-color-action-primary); color: var(--vo-color-text-on-primary);
+  box-shadow: 0 0 0 1px var(--vo-color-bg-surface), var(--vo-elevation-1);
+  font: var(--vo-text-caption-strong); font-size: 11px; line-height: 1; white-space: nowrap; pointer-events: none;
+}
+.vo-busy-tag.is-small { height: 10px; padding: 0 3px; }
+.vo-busy-tag-dot { width: 6px; height: 6px; flex: none; border-radius: var(--vo-radius-pill); background: currentColor; }
+.vo-busy-tag.is-small .vo-busy-tag-dot { width: 4px; height: 4px; }
+/* The word comes with the pointer, the keyboard and the cue: the number is what is read in passing. */
+.vo-busy-tag-mark { display: none; }
+.vo-busy-hit:hover .vo-busy-tag-mark, .vo-busy-hit:focus-visible .vo-busy-tag-mark, .vo-busy-hit.is-fresh .vo-busy-tag-mark { display: inline; }
+.vo-busy-hit:hover .vo-busy-tag-count, .vo-busy-hit:focus-visible .vo-busy-tag-count, .vo-busy-hit.is-fresh .vo-busy-tag-count { padding-left: 3px; border-left: 1px solid currentColor; }
+.is-far .vo-busy-tag { display: none; }
+/* The cue: a ring that opens twice around the thing. Without motion it stands still for as long and goes. */
+.vo-busy-cue { position: absolute; inset: -3px; border-radius: var(--vo-radius-control); border: var(--vo-border-width-strong) solid var(--vo-color-action-primary); pointer-events: none; animation: vo-busy-cue 1.2s var(--vo-easing-exit) 2 both; }
+@keyframes vo-busy-cue { from { opacity: 1; transform: scale(0.92); } to { opacity: 0; transform: scale(1.12); } }
+@keyframes vo-busy-hold { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vo-busy-cue { animation: vo-busy-hold 2.4s linear 1 both; transform: none; } }
+[data-motion='reduced'] .vo-busy-cue { animation: vo-busy-hold 2.4s linear 1 both; transform: none; }
