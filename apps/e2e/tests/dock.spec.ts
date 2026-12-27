@@ -49,6 +49,22 @@ test('with a desk of one\'s own the dock holds the way to it as well', async ({ 
     await expect(dock(page).getByTestId('tool-desk')).toBeVisible();
     await expect(dock(page).getByTestId('tool-sit')).toHaveCount(0);
     await expect(dock(page).getByRole('button')).toHaveCount(7);
+    // Icons only, squares of one size, with air between them: all seven at 1100 px, no words that run into each other. In the
+    // Teams side pane the squares are 44 px for a finger, which leaves room for six: the desk goes under "more".
+    for (const width of [1100, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      const n = width < 480 ? 6 : 7;
+      await expect.poll(() => dockControls(page), { message: `controls at ${width} px` }).toBe(n);
+      await expect(dock(page).getByTestId('tool-desk')).toHaveCount(n === 7 ? 1 : 0);
+      const boxes = await dock(page).locator('.vo-dock-item:not(.vo-dock-item--face)').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, h: r.height }; }));
+      expect(boxes).toHaveLength(n - 1);
+      for (const b of boxes) { expect(b.w, `${width}: at least 36 px`).toBeGreaterThanOrEqual(width < 640 ? 44 : 36); expect(b.w).toBeCloseTo(boxes[0].w, 0); expect(b.h).toBeCloseTo(b.w, 0); }
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i].l, `${width}: a gap before control ${i}`).toBeGreaterThan(boxes[i - 1].r);
+      const bar = (await dock(page).boundingBox())!;
+      expect(bar.x + bar.width, `${width}: the bar inside the window`).toBeLessThanOrEqual(width);
+      await expectNoSidewaysScroll(page);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
   } finally {
     // The owner is one account for all tests: the desk is given back.
     await manage(page, 'desks');

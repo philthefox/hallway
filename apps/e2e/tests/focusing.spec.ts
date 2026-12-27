@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { cardStatus, conversationCard, expect, expectNoSidewaysScroll, lookUp, map, memberCard, signIn, test, toast, toastAction, tool, type Scope } from './office.ts';
 import { dock, more, openMore } from './redesign.ts';
 
@@ -8,16 +9,40 @@ import { dock, more, openMore } from './redesign.ts';
 
 /** The own status mark at the start of the dock. */
 const ownMark = (s: Scope) => s.getByTestId('dock-ich').locator('[data-status]');
+/** The one tooltip of the bar. */
+const tip = (s: Scope) => s.getByTestId('dock-tip');
+/** Points at a control of the bar and checks its tooltip: its words and key, above the bar, inside the window. */
+async function tipSays(page: Page, id: string, text: string): Promise<void> {
+  await tool(page, id).hover();
+  await expect(tip(page)).toHaveText(text);
+  const [t, b, w] = await Promise.all([tip(page).boundingBox(), dock(page).boundingBox(), page.evaluate(() => window.innerWidth)]);
+  expect(t!.y + t!.height, 'the tooltip stands above the bar').toBeLessThanOrEqual(b!.y);
+  expect(t!.x, 'inside the window on the left').toBeGreaterThanOrEqual(0);
+  expect(t!.x + t!.width, 'inside the window on the right').toBeLessThanOrEqual(w);
+}
 
 test('the bar switches "be right back" and focusing, says their keys, and takes one out for the day and back', async ({ page, who, tr }) => {
   await signIn(page, who('Ada'));
   for (const id of ['brb', 'focus', 'busy', 'feierabend']) await expect(tool(page, id), id).toBeVisible();
-  // Each says on hover what it does, with its key.
-  await expect(tool(page, 'brb')).toHaveAttribute('title', tr('tools.brb.hint'));
-  await expect(tool(page, 'brb')).toHaveAttribute('title', /\(G\)/);
-  await expect(tool(page, 'focus')).toHaveAttribute('title', /\(C\)/);
-  await expect(tool(page, 'feierabend')).toHaveAttribute('title', /\(F\)/);
+  // Icons only: no word on a button. Each is named, and says its words and its key in a tooltip, on hover and on keyboard focus.
+  for (const id of ['brb', 'focus', 'busy', 'feierabend']) await expect(tool(page, id), id).toHaveText('');
   await expect(tool(page, 'focus')).toHaveAccessibleName(tr('tools.focus'));
+  await expect(tip(page)).toHaveCount(0);
+  await tipSays(page, 'brb', `${tr('tools.brb')} · G`);
+  await tipSays(page, 'focus', `${tr('tools.focus')} · C`);
+  await tipSays(page, 'busy', `${tr('tools.busy')} · B`);
+  await tipSays(page, 'feierabend', `${tr('tools.feierabend')} · F`);
+  await page.mouse.move(5, 5);
+  await expect(tip(page)).toHaveCount(0);
+  // Moving with the arrow keys inside the bar shows the tooltip of the control reached.
+  await tool(page, 'brb').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tool(page, 'focus')).toBeFocused();
+  await expect(tip(page)).toHaveText(`${tr('tools.focus')} · C`);
+  await page.keyboard.press('ArrowLeft');
+  await expect(tip(page)).toHaveText(`${tr('tools.brb')} · G`);
+  await map(page).focus();
+  await expect(tip(page)).toHaveCount(0);
 
   await test.step('"be right back" and focusing: switches, one replacing the other', async () => {
     await tool(page, 'brb').click();
@@ -44,6 +69,9 @@ test('the bar switches "be right back" and focusing, says their keys, and takes 
     await expect(page.getByTestId('feierabend-card')).toBeVisible({ timeout: 15_000 });
     await expect(tool(page, 'back')).toBeVisible();
     await expect(tool(page, 'back')).toHaveAccessibleName(tr('tools.back'));
+    // Shown as on, so that it reads without words.
+    await expect(tool(page, 'back')).toHaveAttribute('aria-pressed', 'true');
+    await tipSays(page, 'back', `${tr('tools.back')} · F`);
     await expect(tool(page, 'feierabend')).toHaveCount(0);
     await tool(page, 'back').click();
     await expect(page.getByTestId('feierabend-card')).toHaveCount(0);
@@ -51,11 +79,18 @@ test('the bar switches "be right back" and focusing, says their keys, and takes 
   });
 });
 
-test('in the narrow Teams side pane the bar fits: icons only, the desk under "more"', async ({ page, who }) => {
+test('in the narrow Teams side pane the bar fits: square buttons of 44 px for a finger, tooltips inside the window', async ({ page, who, tr }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await signIn(page, who('Ada'));
-  for (const id of ['brb', 'focus', 'busy', 'feierabend']) await expect(tool(page, id), id).toBeVisible();
-  await expect(tool(page, 'brb').locator('.vo-dock-label')).toBeHidden();
+  for (const id of ['brb', 'focus', 'busy', 'feierabend']) {
+    await expect(tool(page, id), id).toBeVisible();
+    const box = (await tool(page, id).boundingBox())!;
+    expect(box.width, id).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(box.width - box.height), `${id} is square`).toBeLessThanOrEqual(1);
+  }
+  // The control furthest to the right: its tooltip moves in rather than reach past the window.
+  await tipSays(page, 'feierabend', `${tr('tools.feierabend')} · F`);
+  await page.mouse.move(5, 5);
   const bar = await dock(page).evaluate(el => ({ scroll: el.scrollWidth, width: el.clientWidth, right: el.getBoundingClientRect().right }));
   expect(bar.scroll, 'the bar is not wider than its room').toBeLessThanOrEqual(bar.width);
   expect(bar.right).toBeLessThanOrEqual(320);

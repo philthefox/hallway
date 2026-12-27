@@ -73,6 +73,8 @@
   --vo-row-3: 64px;
   --vo-chrome-height: 40px;
   --vo-dock-lower: 56px;
+  /* The square icon buttons of the dock's bar; 44 px for a finger where the map area is under 640 px (shell.css). */
+  --vo-dock-button: 40px;
   --vo-dock-upper: 64px;
   --vo-dock-max: 640px;
   --vo-pane-width: 320px;
@@ -164,6 +166,7 @@
     --vo-control-height-md: 40px;
     --vo-control-height-lg: 44px;
     --vo-chrome-height: 44px;
+    --vo-dock-button: 44px;
     --vo-target-min: 44px;
   }
 }

@@ -2,9 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { dockControls, type DockControl, type DockFacts } from '../../model/deck.ts';
-import { Bar, type BarItem } from './Bar.tsx';
+import { Bar, tipOf, type BarItem } from './Bar.tsx';
 
-const item = (id: DockControl): BarItem => ({ id, testid: `t-${id}`, label: id, icon: 'more', onClick: () => {}, ...(id === 'busy' || id === 'brb' || id === 'focus' ? { pressed: false } : {}), ...(id === 'ich' || id === 'more' ? { menu: true, bare: true } : {}) });
+const item = (id: DockControl): BarItem => ({ id, testid: `t-${id}`, label: `Label ${id}`, keys: id === 'brb' ? 'G' : undefined, icon: 'more', onClick: () => {}, ...(id === 'busy' || id === 'brb' || id === 'focus' ? { pressed: false } : {}), ...(id === 'ich' || id === 'more' ? { menu: true } : {}) });
 const draw = (facts: DockFacts): string => renderToStaticMarkup(createElement(Bar, { label: 'Actions', items: dockControls(facts).bar.map(item) }));
 const count = (html: string, what: RegExp): number => html.match(what)?.length ?? 0;
 const rest: DockFacts = { inGroup: false, mayLock: true, freeDesk: false, ownDeskHere: false, hasDesk: true, feierabend: true };
@@ -23,6 +23,17 @@ describe('the lower part of the dock, drawn', () => {
     expect(count(html, /<button /g)).toBe(6);
     expect(html).toContain('data-controls="6"');
     for (const id of ['ich', 'hand', 'busy', 'lock', 'leave', 'more']) expect(html).toContain(`data-control="${id}"`);
+  });
+  it('shows icons only: no word on any button, each named, and no tooltip until one is pointed at or reached by keyboard', () => {
+    const html = draw(rest);
+    for (const id of ['brb', 'focus', 'busy', 'feierabend', 'place', 'more']) expect(html).toContain(`aria-label="Label ${id}"`);
+    expect(html).not.toMatch(/>Label /);
+    expect(html).not.toContain('title=');
+    expect(html).not.toContain('dock-tip');
+  });
+  it('says in its tooltip the word and the key', () => {
+    expect(tipOf({ label: 'Gleich zurück', keys: 'G' })).toBe('Gleich zurück · G');
+    expect(tipOf({ label: 'Mehr' })).toBe('Mehr');
   });
   it('is one stop for the Tab key, and no button in it is filled', () => {
     const html = draw({ ...rest, inGroup: true });

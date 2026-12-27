@@ -325,7 +325,10 @@ export function dockControls(f: DockFacts): { bar: DockControl[]; place: PlaceAc
   return { bar: ['ich', ...status, ...(f.feierabend ? ['feierabend' as const] : []), ...(place ? ['place' as const] : []), 'more'], place, more: all.filter(a => a !== place) };
 }
 
-/** Under this width of the map area (CSS px) the bar shows no desk control of its own: the Teams side pane is about 320 px wide. */
+/**
+ * Under this width of the map area (CSS px) the bar shows no desk control of its own: the Teams side pane is about 320 px wide,
+ * and there the bar's icon buttons are 44 px for a finger, which leaves room for six of them.
+ */
 export const DOCK_NARROW_PX = 480;
 
 /**

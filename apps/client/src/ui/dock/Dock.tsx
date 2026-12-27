@@ -21,10 +21,10 @@ async function deskDo(what: 'claim' | 'release', areaId: number): Promise<void> 
   if (!r.ok) useUi.getState().toast(deskRefusal(r), 'warn');
 }
 
-const PLACE: Record<PlaceAction, { testid: string; icon: IconName; label: 'tools.takeDesk' | 'tools.toDesk' | 'tools.releaseDesk'; hint: 'tools.takeDesk.hint' | 'tools.toDesk.hint' | 'tools.releaseDesk.hint' }> = {
-  take: { testid: 'tool-take-desk', icon: 'desk', label: 'tools.takeDesk', hint: 'tools.takeDesk.hint' },
-  toDesk: { testid: 'tool-desk', icon: 'desk', label: 'tools.toDesk', hint: 'tools.toDesk.hint' },
-  release: { testid: 'tool-release-desk', icon: 'remove', label: 'tools.releaseDesk', hint: 'tools.releaseDesk.hint' },
+const PLACE: Record<PlaceAction, { testid: string; icon: IconName; label: 'tools.takeDesk' | 'tools.toDesk' | 'tools.releaseDesk'; keys?: string }> = {
+  take: { testid: 'tool-take-desk', icon: 'desk', label: 'tools.takeDesk' },
+  toDesk: { testid: 'tool-desk', icon: 'desk', label: 'tools.toDesk', keys: 'Z' },
+  release: { testid: 'tool-release-desk', icon: 'remove', label: 'tools.releaseDesk' },
 };
 
 /**
@@ -82,7 +82,7 @@ export function Dock() {
     announce(t(focus ? 'status.focus.on' : 'status.focus.off'));
   }, [focus]);
   const out = useUi(s => s.out);
-  // The width decides whether the desk control has a place of its own; asked again when the map area crosses a breakpoint, and with every draw.
+  // Whether the desk control has a place of its own on the bar (the Teams side pane leaves room for six squares); asked again when the map area crosses a breakpoint.
   useMapSize();
   const narrow = mapWidth() < DOCK_NARROW_PX;
 
@@ -120,27 +120,27 @@ export function Dock() {
     else if (a === 'take') { if (here) void deskDo('claim', here.id); }
     else if (me.deskId != null) void deskDo('release', me.deskId);
   };
-  const place = (a: PlaceAction): BarItem => ({ id: 'place', testid: PLACE[a].testid, label: t(PLACE[a].label), hint: t(PLACE[a].hint), icon: PLACE[a].icon, onClick: () => doPlace(a) });
+  const place = (a: PlaceAction): BarItem => ({ id: 'place', testid: PLACE[a].testid, label: t(PLACE[a].label), keys: PLACE[a].keys, icon: PLACE[a].icon, onClick: () => doPlace(a) });
   const item: Record<DockControl, () => BarItem> = {
     ich: () => ({
-      id: 'ich', testid: 'dock-ich', label: t('dock.ich'), bare: true, rule: true, menu: true, open: open === 'ich', anchor: el => { ich.current = el; },
+      id: 'ich', testid: 'dock-ich', label: t('dock.ich'), rule: true, menu: true, open: open === 'ich', anchor: el => { ich.current = el; },
       face: <span className="vo-dock-face"><Portrait outfit={me.outfit} size={32} /><PresenceMark status={me.status} meeting={inMeeting} /></span>,
       onClick: () => setOpen(v => (v === 'ich' ? null : 'ich')),
     }),
-    hand: () => ({ id: 'hand', testid: 'tool-hand', label: t('tools.hand'), hint: t('tools.hand.hint'), icon: 'hand', pressed: me.handRaised, onClick: () => controls.shortcut('hand') }),
+    hand: () => ({ id: 'hand', testid: 'tool-hand', label: t('tools.hand'), keys: 'H', icon: 'hand', pressed: me.handRaised, onClick: () => controls.shortcut('hand') }),
     // The name of a switch stays the same: whether it is on is said by `aria-pressed`, and shown by its filled icon.
-    busy: () => ({ id: 'busy', testid: 'tool-busy', label: t('tools.busy'), hint: t('tools.busy.hint'), icon: 'dnd', pressed: busy, onClick: () => controls.shortcut('busy') }),
-    brb: () => ({ id: 'brb', testid: 'tool-brb', label: t('tools.brb'), hint: t('tools.brb.hint'), icon: 'clock', pressed: brb, onClick: () => controls.shortcut('brb') }),
-    focus: () => ({ id: 'focus', testid: 'tool-focus', label: t('tools.focus'), hint: t('tools.focus.hint'), icon: 'focus', pressed: focus, onClick: () => controls.shortcut('focus') }),
-    // Leaving for the day is an action, not a switch: out, the same place is the way back.
+    busy: () => ({ id: 'busy', testid: 'tool-busy', label: t('tools.busy'), keys: 'B', icon: 'dnd', pressed: busy, onClick: () => controls.shortcut('busy') }),
+    brb: () => ({ id: 'brb', testid: 'tool-brb', label: t('tools.brb'), keys: 'G', icon: 'clock', pressed: brb, onClick: () => controls.shortcut('brb') }),
+    focus: () => ({ id: 'focus', testid: 'tool-focus', label: t('tools.focus'), keys: 'C', icon: 'focus', pressed: focus, onClick: () => controls.shortcut('focus') }),
+    // Out for the day, the same place is the way back, shown as on (pressed) so that it reads without words; its icon turns into a sunrise.
     feierabend: () => out === 'hand'
-      ? { id: 'feierabend', testid: 'tool-back', label: t('tools.back'), hint: t('tools.back.hint'), icon: 'sunrise', onClick: () => { comeBack(); } }
-      : { id: 'feierabend', testid: 'tool-feierabend', label: t('tools.feierabend'), hint: t('tools.feierabend.hint'), icon: 'sunset', onClick: () => { goFeierabend(); } },
+      ? { id: 'feierabend', testid: 'tool-back', label: t('tools.back'), keys: 'F', icon: 'sunrise', pressed: true, onClick: () => { comeBack(); } }
+      : { id: 'feierabend', testid: 'tool-feierabend', label: t('tools.feierabend'), keys: 'F', icon: 'sunset', pressed: false, onClick: () => { goFeierabend(); } },
     place: () => place(plan.place!),
-    lock: () => ({ id: 'lock', testid: 'tool-lock', label: t('tools.lock'), hint: t('tools.lock.hint'), icon: group?.locked ? 'lock' : 'unlock', pressed: !!group?.locked, onClick: () => { office.act(group?.locked ? 'group.unlock' : 'group.lock'); } }),
-    leave: () => ({ id: 'leave', testid: 'tool-leave', label: t('tools.leave'), hint: t('tools.leave.hint'), icon: 'leave', danger: true, onClick: () => controls.leave() }),
+    lock: () => ({ id: 'lock', testid: 'tool-lock', label: t('tools.lock'), icon: group?.locked ? 'lock' : 'unlock', pressed: !!group?.locked, onClick: () => { office.act(group?.locked ? 'group.unlock' : 'group.lock'); } }),
+    leave: () => ({ id: 'leave', testid: 'tool-leave', label: t('tools.leave'), keys: t('key.esc'), icon: 'leave', danger: true, onClick: () => controls.leave() }),
     more: () => ({
-      id: 'more', testid: 'dock-more', label: unread > 0 ? t('dock.more.unread', { count: unread }) : t('dock.more'), hint: t('dock.more'), icon: 'more', bare: true, menu: true, open: open === 'more', badge: unread,
+      id: 'more', testid: 'dock-more', label: unread > 0 ? t('dock.more.unread', { count: unread }) : t('dock.more'), icon: 'more', menu: true, open: open === 'more', badge: unread,
       anchor: el => { more.current = el; }, onClick: () => setOpen(v => (v === 'more' ? null : 'more')),
     }),
   };

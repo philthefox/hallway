@@ -54,18 +54,18 @@ const ICONS = {
   warning: <><path d="M10 3.25l7.25 13H2.75z" /><path d="M10 8.25v3.5M10 14.25v.01" /></>,
   info: <><circle cx="10" cy="10" r="7.25" /><path d="M10 9.25v4.5M10 6.5v.01" /></>,
   error: <><circle cx="10" cy="10" r="7.25" /><path d="M7.5 7.5l5 5M12.5 7.5l-5 5" /></>,
-  clock: <><circle cx="10" cy="10" r="7.25" /><path d="M10 5.75V10l2.75 1.75" /></>,
+  clock: <>{fill('M10 2.75a7.25 7.25 0 1 0 0 14.5 7.25 7.25 0 0 0 0-14.5z')}<circle cx="10" cy="10" r="7.25" /><path d="M10 5.75V10l2.75 1.75" /></>,
   check: <path d="M4.5 10.5l3.5 3.5 7.5-8" />,
   // Where someone works today (Aya): a house, an office building, a moon for not in.
   home: <><path d="M3.25 9.25L10 3.75l6.75 5.5" /><path d="M5 8v8.25h10V8" /><path d="M8.5 16.25v-4h3v4" /></>,
   building: <><rect x="4.75" y="3.25" width="10.5" height="13.5" rx="1" /><path d="M7.75 6.5h1M11.25 6.5h1M7.75 9.5h1M11.25 9.5h1M8.75 16.75v-3.5h2.5v3.5" /></>,
   moon: <path d="M15.75 12.25A6.5 6.5 0 0 1 7.75 4.25a6.5 6.5 0 1 0 8 8z" />,
   // "Feierabend" (docs/architecture/08-presence-end-of-day.md): half a sun on the horizon. Not the moon, which is Aya's "not in".
-  sunset: <><path d="M5.75 13.25a4.25 4.25 0 0 1 8.5 0" /><path d="M2.75 13.25h14.5M5.25 16.25h9.5M10 4.75v2M4.75 7.75l1.25 1.25M15.25 7.75L14 9" /></>,
+  sunset: <>{fill('M5 13.25a5 5 0 0 1 10 0z')}<path d="M5 13.25a5 5 0 0 1 10 0" /><path d="M2.5 13.25h15M5 16.5h10M10 2.75v2.5M4.1 5.6l1.6 1.6M15.9 5.6l-1.6 1.6" /></>,
   /** Back in after "Feierabend": the sun over the horizon, rising. */
-  sunrise: <><path d="M5.75 13.25a4.25 4.25 0 0 1 8.5 0" /><path d="M2.75 13.25h14.5M5.25 16.25h9.5M10 8.25v-4.5M8 5.75l2-2 2 2" /></>,
+  sunrise: <>{fill('M5 13.25a5 5 0 0 1 10 0z')}<path d="M5 13.25a5 5 0 0 1 10 0" /><path d="M2.5 13.25h15M5 16.5h10M10 7V2.75M7.75 5L10 2.75 12.25 5" /></>,
   /** "Bin konzentriert": headphones; the cups fill while it is on. */
-  focus: <>{fill('M3.25 11.25h3.5v5.5h-3.5zM13.25 11.25h3.5v5.5h-3.5z')}<path d="M4.25 11.25v-1a5.75 5.75 0 0 1 11.5 0v1" /><rect x="3.25" y="11.25" width="3.5" height="5.5" rx="1.25" /><rect x="13.25" y="11.25" width="3.5" height="5.5" rx="1.25" /></>,
+  focus: <>{fill('M3 10.75h3.75v6.25H3zM13.25 10.75H17v6.25h-3.75z')}<path d="M3.75 10.75V9.5a6.25 6.25 0 0 1 12.5 0v1.25" /><rect x="3" y="10.75" width="3.75" height="6.25" rx="1.25" /><rect x="13.25" y="10.75" width="3.75" height="6.25" rx="1.25" /></>,
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

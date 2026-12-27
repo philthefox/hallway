@@ -43,7 +43,7 @@ test('the language can be chosen on the sign-in card and in the settings, withou
   await signIn(page, who('Ada'));
   // Still the chosen language after signing in, whatever the browser says.
   await expect(page.locator('html')).toHaveAttribute('lang', other);
-  await expect(tool(page, 'busy')).toHaveText(translate(other, 'tools.busy'));
+  await expect(tool(page, 'busy')).toHaveAccessibleName(translate(other, 'tools.busy'));
 
   // Back to what the browser asks for, in the settings: everything changes on the spot.
   await openSettings(page, 'language');
@@ -51,14 +51,14 @@ test('the language can be chosen on the sign-in card and in the settings, withou
   await page.getByTestId('language-auto').click();
   await expect(page.getByRole('heading', { name: tr('settings.title'), exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
-  await expect(tool(page, 'busy')).toHaveText(tr('tools.busy'));
+  await expect(tool(page, 'busy')).toHaveAccessibleName(tr('tools.busy'));
   // The office was not loaded again: the dialog is still open.
   await page.getByTestId(`language-${other}`).click();
   await expect(page.getByRole('heading', { name: translate(other, 'settings.title'), exact: true })).toBeVisible();
   await page.reload();
   await expectInOffice(page);
   await expect(page.locator('html')).toHaveAttribute('lang', other);
-  await expect(tool(page, 'busy')).toHaveText(translate(other, 'tools.busy'));
+  await expect(tool(page, 'busy')).toHaveAccessibleName(translate(other, 'tools.busy'));
 });
 
 test('walking up to someone offers to talk in Teams, and says why not in an office without Teams', async ({ page, who, join, tr }) => {

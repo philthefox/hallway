@@ -38,7 +38,7 @@
 .vo-top { container: map / inline-size; position: absolute; inset: 0 0 auto 0; height: 0; z-index: var(--vo-layer-toast); pointer-events: none; }
 /* The size-dependent tokens, set where a container query can set them. */
 @container map (max-width: 639px) {
-  .vo-layer, .vo-top > .vo-slot { --vo-gutter: 8px; --vo-chrome-height: 44px; --vo-target-min: 44px; --vo-control-height-sm: 36px; --vo-control-height-md: 40px; --vo-control-height-lg: 44px; }
+  .vo-layer, .vo-top > .vo-slot { --vo-gutter: 8px; --vo-chrome-height: 44px; --vo-dock-button: 44px; --vo-target-min: 44px; --vo-control-height-sm: 36px; --vo-control-height-md: 40px; --vo-control-height-lg: 44px; }
 }
 
 /*
