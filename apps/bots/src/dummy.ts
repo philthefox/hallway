@@ -7,9 +7,27 @@
 import { encode } from '@vo/shared';
 import { TestClient, sleep } from '../../server/src/testkit.ts';
 
+const args = process.argv.slice(2).filter(a => a !== '--');
+if (args.includes('--help') || args.includes('-h')) {
+  console.log([
+    'Usage: pnpm dummy [name] [target]',
+    '',
+    'Arguments:',
+    '  name     Display name for the dummy colleague (default: "Robin (test)")',
+    '  target   Case-insensitive substring of the member name to follow (default: "")',
+    '',
+    'Environment:',
+    '  BASE     Base URL of the Hallway server (default: http://127.0.0.1:8787)',
+    '',
+    'Example:',
+    '  BASE=http://127.0.0.1:8787 pnpm dummy "Robin (test)" alex',
+  ].join('\n'));
+  process.exit(0);
+}
+
 const base = process.env.BASE ?? 'http://127.0.0.1:8787';
-const name = process.argv[2] ?? 'Robin (test)';
-const wanted = (process.argv[3] ?? '').toLowerCase();
+const name = args[0] ?? 'Robin (test)';
+const wanted = (args[1] ?? '').toLowerCase();
 
 /** One stay in the office. Returns the reason it ended. */
 async function stay(): Promise<string> {
