@@ -7,6 +7,24 @@ import { WebSocket } from 'ws';
 import { Mirror, PROTOCOL_VERSION, STEP_MS, compileFloor, decode, encode, findPath, type Dir, type Layout, type ServerMessage } from '@vo/shared';
 
 const args = process.argv.slice(2).filter(a => a !== '--');
+if (args.includes('--help') || args.includes('-h')) {
+  console.log([
+    'Usage: pnpm load -- [count] [seconds] [base]',
+    '',
+    'Arguments:',
+    '  count    Number of headless bots to start (default: 50)',
+    '  seconds  Duration to run the load test, in seconds (default: 30)',
+    '  base     Base URL of the Hallway server (default: http://127.0.0.1:8787)',
+    '',
+    'Environment:',
+    '  METRICS_TOKEN  Bearer token sent to GET /metrics at the end of the run (optional)',
+    '',
+    'Example:',
+    '  METRICS_TOKEN=your-token pnpm load -- 20 15 http://127.0.0.1:8787',
+  ].join('\n'));
+  process.exit(0);
+}
+
 const count = Number(args[0] ?? 50), seconds = Number(args[1] ?? 30), base = args[2] ?? 'http://127.0.0.1:8787';
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stats = { deltas: 0, bytes: 0, steps: 0, gaps: 0, rollbacks: 0, acked: 0, refused: 0 };
